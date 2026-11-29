@@ -135,16 +135,25 @@ export function ProgressMeter({
   max = 100,
   tone = "indigo",
   showPercent = true,
+  percentDecimals = null,
   sublabel,
 }) {
-  const pct = clampPercent(value, max);
+  const numericVal = Number(value) || 0;
+  const numericMax = Number(max) || 0;
+  const rawPct =
+    numericMax > 0 && Number.isFinite(numericVal / numericMax)
+      ? Math.min(100, Math.max(0, (numericVal / numericMax) * 100))
+      : 0;
+  const pct = percentDecimals != null ? rawPct : clampPercent(value, max);
+  const pctLabel =
+    percentDecimals != null ? rawPct.toFixed(percentDecimals) : String(pct);
   return (
     <div className="fintech-progress">
       {(label || showPercent) && (
         <div className="fintech-progress__head">
           {label && <span className="fintech-progress__label">{label}</span>}
           {showPercent && (
-            <span className="fintech-progress__pct">{pct}%</span>
+            <span className="fintech-progress__pct">{pctLabel}%</span>
           )}
         </div>
       )}

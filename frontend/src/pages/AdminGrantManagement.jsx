@@ -924,21 +924,32 @@ export default function AdminGrantManagement() {
             </div>
           </div>
 
-          {/* Fund Allocation Breakdown Chart — Clean Horizontal Segmented Bar */}
+          {/* Fund Allocation Breakdown — Horizontal Stacked Budget Visualization (2dp precision) */}
           {(() => {
-            const totalAllocated = Number(financialTotals.totalAllocated) || 0;
+            const totalAllocated = Math.max(0, Number(financialTotals.totalAllocated) || 0);
+            const totalCommitted = Math.max(0, Number(financialTotals.totalCommitted) || 0);
             const disbursed = Math.max(0, Number(financialTotals.totalDisbursed) || 0);
-            const committedUnpaid = Math.max(0, (Number(financialTotals.totalCommitted) || 0) - disbursed);
+            const committedUnpaid = Math.max(0, totalCommitted - disbursed);
             const remaining = Math.max(0, Number(financialTotals.remainingBudget) || 0);
-            const barDenominator = Math.max(totalAllocated, disbursed + committedUnpaid + remaining, 1);
-            const disbursedPct = (disbursed / barDenominator) * 100;
-            const committedUnpaidPct = (committedUnpaid / barDenominator) * 100;
-            const remainingPct = (remaining / barDenominator) * 100;
+
+            const safePct = (num, den) => {
+              if (!den || den <= 0) return 0;
+              const ratio = (num / den) * 100;
+              return Number.isFinite(ratio) ? Math.min(100, Math.max(0, ratio)) : 0;
+            };
+
+            const categoryTotal = disbursed + committedUnpaid + remaining;
+            const denominator = totalAllocated > 0 ? totalAllocated : categoryTotal;
+
+            const disbursedPct = safePct(disbursed, denominator);
+            const committedUnpaidPct = safePct(committedUnpaid, denominator);
+            const remainingPct = safePct(remaining, denominator);
 
             const segments = [
               {
                 key: "disbursed",
                 label: "Disbursed Funds",
+                subtext: "Simulated amount released",
                 amount: disbursed,
                 pct: disbursedPct,
                 color: "#15803d",
@@ -948,15 +959,17 @@ export default function AdminGrantManagement() {
               {
                 key: "committed",
                 label: "Committed but Unpaid Funds",
+                subtext: "Approved sanctions awaiting release",
                 amount: committedUnpaid,
                 pct: committedUnpaidPct,
-                color: "#3b82f6",
+                color: "#2563eb",
                 bg: "#eff6ff",
                 border: "#bfdbfe",
               },
               {
                 key: "remaining",
                 label: "Remaining Uncommitted Budget",
+                subtext: "Available scheme budget",
                 amount: remaining,
                 pct: remainingPct,
                 color: "#94a3b8",
@@ -966,14 +979,14 @@ export default function AdminGrantManagement() {
             ];
 
             return (
-              <div className="mgmt-card" style={{ display: "grid", gap: "1.25rem" }}>
+              <div className="mgmt-card" style={{ display: "grid", gap: "1.25rem", background: "#ffffff" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
                   <div>
                     <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
                       Treasury Allocation Breakdown
                     </h2>
                     <p style={{ margin: 0, fontSize: "0.84rem", color: "#64748b" }}>
-                      Disbursed funds vs. committed unpaid sanctions vs. remaining scheme budget
+                      Disbursed funds vs. committed unpaid sanctions vs. remaining uncommitted budget
                     </p>
                   </div>
                   <div style={{ padding: "0.6rem 1rem", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0", textAlign: "right" }}>
@@ -986,19 +999,19 @@ export default function AdminGrantManagement() {
                   </div>
                 </div>
 
-                {totalAllocated <= 0 && disbursed + committedUnpaid <= 0 ? (
-                  <p style={{ margin: 0, color: "#64748b", fontSize: "0.875rem" }}>
-                    Configure scheme budgets or approve grants to visualize fund distribution.
+                {denominator <= 0 ? (
+                  <p style={{ margin: 0, color: "#64748b", fontSize: "0.875rem", padding: "0.75rem 1rem", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    No scheme budget configured yet (0.00% allocated). Configure scheme budgets or approve grants to visualize fund distribution.
                   </p>
                 ) : (
                   <>
                     <div
                       role="img"
-                      aria-label={`Treasury allocation: Disbursed ${formatCurrency(disbursed)}, Committed unpaid ${formatCurrency(committedUnpaid)}, Remaining ${formatCurrency(remaining)}`}
+                      aria-label={`Treasury allocation: Disbursed ${formatCurrency(disbursed)} (${disbursedPct.toFixed(2)}%), Committed unpaid ${formatCurrency(committedUnpaid)} (${committedUnpaidPct.toFixed(2)}%), Remaining ${formatCurrency(remaining)} (${remainingPct.toFixed(2)}%)`}
                       style={{
                         display: "flex",
                         width: "100%",
-                        height: "22px",
+                        height: "20px",
                         borderRadius: "8px",
                         overflow: "hidden",
                         background: "#e2e8f0",
@@ -1009,7 +1022,7 @@ export default function AdminGrantManagement() {
                         seg.pct > 0 ? (
                           <div
                             key={seg.key}
-                            title={`${seg.label}: ${formatCurrency(seg.amount)} (${seg.pct.toFixed(1)}%)`}
+                            title={`${seg.label}: ${formatCurrency(seg.amount)} (${seg.pct.toFixed(2)}%)`}
                             style={{
                               width: `${seg.pct}%`,
                               backgroundColor: seg.color,
@@ -1025,7 +1038,7 @@ export default function AdminGrantManagement() {
                         <div
                           key={seg.key}
                           style={{
-                            padding: "0.75rem 0.9rem",
+                            padding: "0.8rem 0.95rem",
                             borderRadius: "8px",
                             background: seg.bg,
                             border: `1px solid ${seg.border}`,
@@ -1034,36 +1047,47 @@ export default function AdminGrantManagement() {
                             gap: "0.25rem",
                           }}
                         >
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8rem", fontWeight: 650, color: "#334155" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8rem", fontWeight: 650, color: "#1e293b" }}>
                             <span style={{ width: "10px", height: "10px", borderRadius: "2px", backgroundColor: seg.color, flexShrink: 0 }} />
                             <span>{seg.label}</span>
                           </div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem", marginTop: "0.15rem" }}>
                             <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>{formatCurrency(seg.amount)}</strong>
-                            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#475569" }}>
-                              {seg.pct.toFixed(1)}%
+                            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#334155" }}>
+                              {seg.pct.toFixed(2)}%
                             </span>
                           </div>
+                          <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{seg.subtext}</span>
                         </div>
                       ))}
                     </div>
                   </>
                 )}
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem", paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
                   <ProgressMeter
                     label="Sanction Utilization (Committed / Budget)"
-                    value={financialTotals.totalCommitted}
-                    max={financialTotals.totalAllocated || 1}
+                    value={totalCommitted}
+                    max={totalAllocated}
+                    percentDecimals={2}
                     tone="indigo"
-                    sublabel={`${formatCurrency(financialTotals.totalCommitted)} committed out of ${formatCurrency(financialTotals.totalAllocated)}`}
+                    sublabel={
+                      totalAllocated > 0
+                        ? `${formatCurrency(totalCommitted)} committed out of ${formatCurrency(totalAllocated)}`
+                        : "No scheme budget configured yet (0.00%)"
+                    }
                   />
                   <ProgressMeter
                     label="Payout Completion (Disbursed / Committed)"
-                    value={financialTotals.totalDisbursed}
-                    max={financialTotals.totalCommitted || 1}
+                    value={disbursed}
+                    max={totalCommitted}
+                    percentDecimals={2}
                     tone="emerald"
-                    sublabel={`${formatCurrency(financialTotals.totalDisbursed)} actually transferred (simulation) to beneficiaries`}
+                    sublabel={
+                      totalCommitted > 0
+                        ? `${formatCurrency(disbursed)} simulated amount released (payment recorded) of ${formatCurrency(totalCommitted)} committed`
+                        : "No committed grants yet (0.00% payment recorded)"
+                    }
                   />
                 </div>
               </div>
@@ -1314,7 +1338,7 @@ export default function AdminGrantManagement() {
                       <th>Disbursed</th>
                       <th>Remaining</th>
                       <th>Status</th>
-                      <th>Actions</th>
+                      <th className="mgmt-actions-col mgmt-actions-col--wide">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1356,19 +1380,17 @@ export default function AdminGrantManagement() {
                             {plan.planStatus}
                           </span>
                         </td>
-                        <td>
-                          <div style={{ display: "flex", gap: "0.5rem" }}>
+                        <td className="mgmt-actions-col mgmt-actions-col--wide">
+                          <div className="mgmt-action-buttons">
                             <button
-                              className="mgmt-btn secondary"
-                              style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
+                              className="mgmt-btn secondary mgmt-btn--table"
                               onClick={() => setShowPlanDetailsModal(plan)}
                             >
                               <Eye size={14} /> View Stages
                             </button>
                             {plan.planStatus === "ACTIVE" && (
                               <button
-                                className="mgmt-btn danger"
-                                style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
+                                className="mgmt-btn danger mgmt-btn--table mgmt-btn--table-cancel"
                                 onClick={() => handleDeactivatePlan(plan.id)}
                               >
                                 Cancel
@@ -1450,7 +1472,7 @@ export default function AdminGrantManagement() {
                         <th>Allowed Formats</th>
                         <th>Max Size</th>
                         <th>Status</th>
-                        <th>Actions</th>
+                        <th className="mgmt-actions-col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1498,15 +1520,16 @@ export default function AdminGrantManagement() {
                               {req.active ? "ACTIVE" : "INACTIVE"}
                             </span>
                           </td>
-                          <td>
+                          <td className="mgmt-actions-col">
                             {req.active && (
-                              <button
-                                className="mgmt-btn danger"
-                                style={{ padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
-                                onClick={() => handleDeactivateRequirement(req.id)}
-                              >
-                                Deactivate
-                              </button>
+                              <div className="mgmt-action-buttons">
+                                <button
+                                  className="mgmt-btn danger mgmt-btn--table mgmt-btn--table-deactivate"
+                                  onClick={() => handleDeactivateRequirement(req.id)}
+                                >
+                                  Deactivate
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
