@@ -107,6 +107,15 @@ function formatStatus(status) {
   return status.replaceAll("_", " ");
 }
 
+function getStatusBadgeClass(status) {
+  if (status === "APPROVED") return "grant-applications__status grant-applications__status--success";
+  if (status === "REJECTED") return "grant-applications__status grant-applications__status--error";
+  if (["NEEDS_CORRECTION", "SUBMITTED", "UNDER_VERIFICATION", "FIELD_VERIFICATION", "DISTRICT_REVIEW", "FINANCE_REVIEW", "UNDER_REVIEW"].includes(status)) {
+    return "grant-applications__status grant-applications__status--warning";
+  }
+  return "grant-applications__status grant-applications__status--neutral";
+}
+
 function GrantApplicationManagement() {
   const role = localStorage.getItem("role");
   const isBeneficiary = role === "BENEFICIARY";
@@ -1222,7 +1231,7 @@ function GrantApplicationManagement() {
                         </td>
                       )}
 
-                      <td>{application.schemeName || "—"}</td>
+                      <td className="grant-applications__scheme-cell">{application.schemeName || "—"}</td>
 
                       {(isBeneficiary || isAdmin) && (
                         <td>
@@ -1232,18 +1241,18 @@ function GrantApplicationManagement() {
                         </td>
                       )}
 
-                      <td>₹{application.requestedAmount}</td>
+                      <td>{formatCurrencyINR(application.requestedAmount)}</td>
 
                       <td>
                         {application.submittedAt
                           ? new Date(
                             application.submittedAt
-                          ).toLocaleDateString()
+                          ).toLocaleDateString("en-IN")
                           : "—"}
                       </td>
 
                       <td>
-                        <span className="grant-applications__status">
+                        <span className={getStatusBadgeClass(application.status)}>
                           {formatStatus(application.status)}
                         </span>
                         {application.status === "APPROVED" && (() => {
@@ -1418,573 +1427,455 @@ function GrantApplicationManagement() {
               </div>
             )}
 
-            {selectedApplication && (
-              <>
-                <h4>{selectedApplication.schemeName}</h4>
+            {selectedApplication && (() => {
+              const disbSummary = selectedApplication.status === "APPROVED"
+                ? getDisbursementSummary(selectedApplication)
+                : null;
+              const disbInfo = selectedApplication.status === "APPROVED"
+                ? getDisbursementBadgeInfo(selectedApplication)
+                : null;
 
-                <p>
-                  Application ID:{" "}
-                  {selectedApplication.id}
-                </p>
-
-                <p>
-                  Status:{" "}
-                  <strong>
-                    {formatStatus(selectedApplication.status)}
-                  </strong>
-                  {selectedApplication.status === "APPROVED" && (() => {
-                    const disbInfo = getDisbursementBadgeInfo(selectedApplication);
-                    return disbInfo ? (
-                      <span style={{ marginLeft: "0.6rem", color: "#0369a1", fontWeight: 600 }}>
-                        · {disbInfo.label}
-                      </span>
-                    ) : null;
-                  })()}
-                </p>
-
-                {/* 5-Stage Verification Progress Stepper */}
-                <div className="grant-stepper" aria-label="Verification Workflow Stages">
-                  <div className={`grant-stepper__step ${getStepState(selectedApplication, 1)}`}>
-                    <div className="grant-stepper__num">1</div>
-                    <div className="grant-stepper__label">Submitted</div>
-                  </div>
-                  <div className={`grant-stepper__line ${getStepState(selectedApplication, 2) ? "grant-stepper__line--completed" : ""}`} />
-                  <div className={`grant-stepper__step ${getStepState(selectedApplication, 2)}`}>
-                    <div className="grant-stepper__num">2</div>
-                    <div className="grant-stepper__label">Field Verification</div>
-                  </div>
-                  <div className={`grant-stepper__line ${getStepState(selectedApplication, 3) ? "grant-stepper__line--completed" : ""}`} />
-                  <div className={`grant-stepper__step ${getStepState(selectedApplication, 3)}`}>
-                    <div className="grant-stepper__num">3</div>
-                    <div className="grant-stepper__label">District Review</div>
-                  </div>
-                  <div className={`grant-stepper__line ${getStepState(selectedApplication, 4) ? "grant-stepper__line--completed" : ""}`} />
-                  <div className={`grant-stepper__step ${getStepState(selectedApplication, 4)}`}>
-                    <div className="grant-stepper__num">4</div>
-                    <div className="grant-stepper__label">Finance Approval</div>
-                  </div>
-                  <div className={`grant-stepper__line ${getStepState(selectedApplication, 5) ? "grant-stepper__line--completed" : ""}`} />
-                  <div className={`grant-stepper__step ${getStepState(selectedApplication, 5)}`}>
-                    <div className="grant-stepper__num">5</div>
-                    <div className="grant-stepper__label">Disbursement</div>
-                  </div>
-                </div>
-
-                {isBeneficiary && (
-                  <p>
-                    {getPendingActionText(selectedApplication)}
-                  </p>
-                )}
-
-                {isBeneficiary &&
-                  selectedApplication.status ===
-                  "NEEDS_CORRECTION" && (
-                    <div className="grant-applications__action-required">
-                      <div className="grant-applications__action-header">
-                        <span className="grant-applications__action-badge">
-                          ACTION REQUIRED
-                        </span>
+              return (
+                <>
+                  {/* 1. Application Overview */}
+                  <section className="grant-app-section grant-app-section--white">
+                    <div className="grant-app-overview-head">
+                      <div>
+                        <h4>{selectedApplication.schemeName}</h4>
+                        <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "#64748b" }}>
+                          Application #{selectedApplication.id}
+                          {!isBeneficiary && selectedApplication.beneficiaryName
+                            ? ` · Applicant: ${selectedApplication.beneficiaryName}`
+                            : ""}
+                        </p>
                       </div>
-
-                      <blockquote className="grant-applications__action-remarks">
-                        {getLatestCorrectionRemarks(
-                          selectedApplication
-                        ) ||
-                          "Please review the requested corrections and update your application."}
-                      </blockquote>
-
-                      <button
-                        className="grant-applications__button grant-applications__button--primary"
-                        type="button"
-                        onClick={() =>
-                          handleEdit(selectedApplication)
-                        }
-                      >
-                        Edit and resubmit
-                      </button>
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                        <span className={getStatusBadgeClass(selectedApplication.status)}>
+                          {formatStatus(selectedApplication.status)}
+                        </span>
+                        {disbInfo && (
+                          <span className="grant-applications__status grant-applications__status--primary">
+                            {disbInfo.label}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  )}
 
-                <dl className="grant-applications__details-grid">
-                  <div>
-                    <dt>Requested amount</dt>
-                    <dd>
-                      ₹{selectedApplication.requestedAmount}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt>Submitted</dt>
-                    <dd>
-                      {selectedApplication.submittedAt
-                        ? new Date(
-                          selectedApplication.submittedAt
-                        ).toLocaleString()
-                        : "Not submitted"}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt>Application details</dt>
-                    <dd>
-                      {selectedApplication.applicationDetails ||
-                        "—"}
-                    </dd>
-                  </div>
-
-                  {selectedApplication.status === "APPROVED" && (() => {
-                    const disbSummary = getDisbursementSummary(selectedApplication);
-                    const disbInfo = getDisbursementBadgeInfo(selectedApplication);
-                    return disbSummary ? (
-                      <>
+                    <dl className="grant-applications__details-grid">
+                      <div>
+                        <dt>Requested amount</dt>
+                        <dd><strong>{formatCurrencyINR(selectedApplication.requestedAmount)}</strong></dd>
+                      </div>
+                      <div>
+                        <dt>Submission date</dt>
+                        <dd>
+                          {selectedApplication.submittedAt
+                            ? new Date(selectedApplication.submittedAt).toLocaleString("en-IN")
+                            : "Not submitted"}
+                        </dd>
+                      </div>
+                      {!isBeneficiary && selectedApplication.beneficiaryDetails && (
                         <div>
-                          <dt>Disbursement status</dt>
-                          <dd>{disbInfo?.label || "Awaiting Disbursement"}</dd>
+                          <dt>Applicant contact</dt>
+                          <dd>
+                            {selectedApplication.beneficiaryDetails.email || "—"}
+                            {selectedApplication.beneficiaryDetails.district
+                              ? ` · ${selectedApplication.beneficiaryDetails.district}, ${selectedApplication.beneficiaryDetails.state || ""}`
+                              : ""}
+                          </dd>
+                        </div>
+                      )}
+                      <div className="grant-applications__detail-wide">
+                        <dt>Application details</dt>
+                        <dd>{selectedApplication.applicationDetails || "—"}</dd>
+                      </div>
+                    </dl>
+                  </section>
+
+                  {/* 2. Verification Progress */}
+                  <section className="grant-app-section">
+                    <h5 className="grant-app-section__title">Verification Progress</h5>
+                    <div className="grant-stepper" aria-label="Verification Workflow Stages">
+                      <div className={`grant-stepper__step ${getStepState(selectedApplication, 1)}`}>
+                        <div className="grant-stepper__num">1</div>
+                        <div className="grant-stepper__label">Submitted</div>
+                      </div>
+                      <div className={`grant-stepper__line ${getStepState(selectedApplication, 2) ? "grant-stepper__line--completed" : ""}`} />
+                      <div className={`grant-stepper__step ${getStepState(selectedApplication, 2)}`}>
+                        <div className="grant-stepper__num">2</div>
+                        <div className="grant-stepper__label">Field Verification</div>
+                      </div>
+                      <div className={`grant-stepper__line ${getStepState(selectedApplication, 3) ? "grant-stepper__line--completed" : ""}`} />
+                      <div className={`grant-stepper__step ${getStepState(selectedApplication, 3)}`}>
+                        <div className="grant-stepper__num">3</div>
+                        <div className="grant-stepper__label">District Review</div>
+                      </div>
+                      <div className={`grant-stepper__line ${getStepState(selectedApplication, 4) ? "grant-stepper__line--completed" : ""}`} />
+                      <div className={`grant-stepper__step ${getStepState(selectedApplication, 4)}`}>
+                        <div className="grant-stepper__num">4</div>
+                        <div className="grant-stepper__label">Finance Approval</div>
+                      </div>
+                      <div className={`grant-stepper__line ${getStepState(selectedApplication, 5) ? "grant-stepper__line--completed" : ""}`} />
+                      <div className={`grant-stepper__step ${getStepState(selectedApplication, 5)}`}>
+                        <div className="grant-stepper__num">5</div>
+                        <div className="grant-stepper__label">Disbursement</div>
+                      </div>
+                    </div>
+
+                    <p style={{ margin: 0, fontSize: "0.86rem", color: "#334155" }}>
+                      <strong>Current Stage:</strong> {formatStatus(selectedApplication.status)}
+                      {selectedApplication.workflowStage
+                        ? ` · ${
+                            selectedApplication.workflowStage === "FIELD"
+                              ? "Stage 1: Field Verification"
+                              : selectedApplication.workflowStage === "DISTRICT"
+                                ? "Stage 2: District Review"
+                                : "Stage 3: Finance Approval"
+                          }`
+                        : ""}
+                    </p>
+
+                    {!isBeneficiary &&
+                      selectedApplication.workflowStage &&
+                      !["APPROVED", "REJECTED", "WITHDRAWN", "DRAFT"].includes(selectedApplication.status) && (
+                        <p style={{ margin: 0, fontSize: "0.85rem", color: "#475569" }}>
+                          <strong>Current assignee:</strong>{" "}
+                          {selectedApplication.assignedOfficerName || "Awaiting assignment"}
+                        </p>
+                      )}
+
+                    {isBeneficiary && (
+                      <p style={{ margin: 0, fontSize: "0.86rem", color: "#475569" }}>
+                        {getPendingActionText(selectedApplication)}
+                      </p>
+                    )}
+
+                    {isBeneficiary && selectedApplication.status === "NEEDS_CORRECTION" && (
+                      <div className="grant-applications__action-required" style={{ marginBottom: 0 }}>
+                        <div className="grant-applications__action-header">
+                          <span className="grant-applications__action-badge">ACTION REQUIRED</span>
+                        </div>
+                        <blockquote className="grant-applications__action-remarks">
+                          {getLatestCorrectionRemarks(selectedApplication) ||
+                            "Please review the requested corrections and update your application."}
+                        </blockquote>
+                        <button
+                          className="grant-applications__button grant-applications__button--primary"
+                          type="button"
+                          onClick={() => handleEdit(selectedApplication)}
+                        >
+                          Edit and resubmit
+                        </button>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* 3. Financial Summary */}
+                  {selectedApplication.status === "APPROVED" && disbSummary && (
+                    <section className="grant-app-section grant-app-section--white">
+                      <h5 className="grant-app-section__title">Financial Summary</h5>
+                      <dl className="grant-applications__details-grid">
+                        <div>
+                          <dt>Requested amount</dt>
+                          <dd>{formatCurrencyINR(selectedApplication.requestedAmount)}</dd>
+                        </div>
+                        <div>
+                          <dt>Approved amount</dt>
+                          <dd><strong>{formatCurrencyINR(disbSummary.totalApprovedAmount)}</strong></dd>
                         </div>
                         <div>
                           <dt>Amount released</dt>
-                          <dd>
-                            {formatCurrencyINR(disbSummary.disbursedAmount)} of{" "}
-                            {formatCurrencyINR(disbSummary.totalApprovedAmount)}
+                          <dd style={{ color: "#15803d", fontWeight: 700 }}>
+                            {formatCurrencyINR(disbSummary.disbursedAmount)}
                           </dd>
                         </div>
                         <div>
                           <dt>Remaining balance</dt>
+                          <dd>{formatCurrencyINR(disbSummary.remainingAmount)}</dd>
+                        </div>
+                        <div>
+                          <dt>Installments released</dt>
                           <dd>
-                            {formatCurrencyINR(disbSummary.remainingAmount)}
-                            {disbSummary.totalInstallmentsCount > 0 &&
-                              ` (${disbSummary.releasedInstallmentsCount}/${disbSummary.totalInstallmentsCount} stages released)`}
+                            {disbSummary.releasedInstallmentsCount} of {disbSummary.totalInstallmentsCount}
                           </dd>
                         </div>
-                      </>
-                    ) : null;
-                  })()}
-                </dl>
-
-                {selectedApplication.eligibilityEvaluation ? (
-                  <section className="grant-applications__eligibility-result">
-                    <h4>Eligibility evaluation</h4>
-
-                    <p>
-                      Result:{" "}
-                      <strong>
-                        {
-                          selectedApplication
-                            .eligibilityEvaluation
-                            .eligibilityStatus
-                        }
-                      </strong>
-                    </p>
-
-                    <p>
-                      Score:{" "}
-                      {
-                        selectedApplication
-                          .eligibilityEvaluation
-                          .scoreOutOf100
-                      }
-                      %
-                    </p>
-
-                    <p>
-                      Explanation:{" "}
-                      {
-                        selectedApplication
-                          .eligibilityEvaluation
-                          .explanation
-                      }
-                    </p>
-
-                    <h5>Mandatory criteria</h5>
-
-                    <ul>
-                      {(
-                        selectedApplication
-                          .eligibilityEvaluation
-                          .mandatoryCriteria || []
-                      ).map((criterion) => (
-                        <li key={criterion.criterion}>
-                          {criterion.criterion}:{" "}
-                          {criterion.status} —{" "}
-                          {criterion.explanation}
-                        </li>
-                      ))}
-                    </ul>
-
-                    <h5>Custom question results</h5>
-
-                    <ul>
-                      {(
-                        selectedApplication
-                          .eligibilityEvaluation
-                          .customQuestionResults || []
-                      ).map((result) => (
-                        <li key={result.questionId}>
-                          {result.questionText}:{" "}
-                          {result.answer || "Not answered"} —{" "}
-                          {result.pointsEarned} points.{" "}
-                          {result.explanation}
-                        </li>
-                      ))}
-                    </ul>
-
-                    {(
-                      selectedApplication
-                        .eligibilityEvaluation
-                        .failedCriteria || []
-                    ).length > 0 && (
-                        <>
-                          <h5>Failed criteria</h5>
-
-                          <ul>
-                            {(
-                              selectedApplication
-                                .eligibilityEvaluation
-                                .failedCriteria || []
-                            ).map((criterion) => (
-                              <li key={criterion}>
-                                {criterion}
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-
-                    {(
-                      selectedApplication
-                        .eligibilityEvaluation
-                        .missingInformation || []
-                    ).length > 0 && (
-                        <>
-                          <h5>Missing information</h5>
-
-                          <ul>
-                            {(
-                              selectedApplication
-                                .eligibilityEvaluation
-                                .missingInformation || []
-                            ).map((information) => (
-                              <li key={information}>
-                                {information}
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                  </section>
-                ) : isAdmin ? (
-                  <section className="grant-applications__eligibility-result">
-                    <h4>Eligibility evaluation</h4>
-                    <p>
-                      No persisted eligibility evaluation is
-                      available for this application.
-                    </p>
-                  </section>
-                ) : null}
-
-                <section className="grant-applications__eligibility-result">
-                  <h4>Verification progress</h4>
-
-                  <p>
-                    Current status:{" "}
-                    <strong>
-                      {formatStatus(selectedApplication.status)}
-                    </strong>
-
-                    {selectedApplication.workflowStage
-                      ? ` · ${selectedApplication.workflowStage ===
-                        "FIELD"
-                        ? "Stage 1: Field Verification"
-                        : selectedApplication.workflowStage ===
-                          "DISTRICT"
-                          ? "Stage 2: District Review"
-                          : "Stage 3: Finance Approval"
-                      }`
-                      : ""}
-                  </p>
-
-                  {!isBeneficiary &&
-                    selectedApplication.workflowStage &&
-                    !["APPROVED", "REJECTED", "WITHDRAWN", "DRAFT"].includes(selectedApplication.status) && (
-                      <p>
-                        Current assignee:{" "}
-                        {selectedApplication.assignedOfficerName ||
-                          "Awaiting assignment"}
-                      </p>
-                    )}
-
-                  {selectedApplication.status === "APPROVED" && (() => {
-                    const disbSummary = getDisbursementSummary(selectedApplication);
-                    const disbInfo = getDisbursementBadgeInfo(selectedApplication);
-                    return (
-                      <div style={{ marginTop: "0.5rem" }}>
-                        <p>
-                          <strong>Disbursement Progress:</strong>{" "}
-                          {disbInfo?.label || "Awaiting Disbursement"} — Released{" "}
-                          <strong>{formatCurrencyINR(disbSummary?.disbursedAmount)}</strong> of{" "}
-                          <strong>{formatCurrencyINR(disbSummary?.totalApprovedAmount)}</strong>{" "}
-                          (Remaining:{" "}
-                          <strong>{formatCurrencyINR(disbSummary?.remainingAmount)}</strong>).
-                        </p>
-                        {disbSummary?.installments?.length > 0 && (
-                          <div className="grant-applications__table-wrap" style={{ marginTop: "0.75rem" }}>
-                            <table className="grant-applications__table">
-                              <thead>
-                                <tr>
-                                  <th scope="col">Stage</th>
-                                  <th scope="col">Amount</th>
-                                  <th scope="col">Status</th>
-                                  <th scope="col">Planned Date</th>
-                                  <th scope="col">Release Date</th>
-                                  <th scope="col">Reference</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {disbSummary.installments.map((inst) => (
-                                  <tr key={inst.id}>
-                                    <td>
-                                      Stage {inst.installmentNumber}: {inst.title}
-                                    </td>
-                                    <td>{formatCurrencyINR(inst.amount)}</td>
-                                    <td>{formatStatus(inst.status)}</td>
-                                    <td>{inst.plannedReleaseDate || "—"}</td>
-                                    <td>
-                                      {inst.actualDisbursementDate
-                                        ? new Date(inst.actualDisbursementDate).toLocaleDateString("en-IN")
-                                        : "—"}
-                                    </td>
-                                    <td>{inst.paymentReference || "—"}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {selectedApplication.documents?.length > 0 && (
-                    <>
-                      <h5>Submitted documents</h5>
-
-                      <ul>
-                        {selectedApplication.documents.map(
-                          (document) => (
-                            <li key={document.id}>
-                              {document.fileName} · Uploaded by{" "}
-                              {document.uploadedBy}{" "}
-
-                              <button
-                                className="grant-applications__button grant-applications__button--secondary"
-                                type="button"
-                                onClick={() =>
-                                  handleDocumentPreview(
-                                    selectedApplication.id,
-                                    document
-                                  )
-                                }
-                              >
-                                View
-                              </button>
-
-                              <button
-                                className="grant-applications__button grant-applications__button--secondary"
-                                type="button"
-                                onClick={() =>
-                                  handleDocumentDownload(
-                                    selectedApplication.id,
-                                    document
-                                  )
-                                }
-                              >
-                                Download
-                              </button>
-                            </li>
-                          )
-                        )}
-                      </ul>
-                    </>
-                  )}
-
-                  {documentPreview && (
-                    <section
-                      className="grant-applications__document-preview"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-labelledby="document-preview-heading"
-                    >
-                      <div className="grant-applications__document-preview-heading">
-                        <h3 id="document-preview-heading">
-                          {documentPreview.fileName}
-                        </h3>
-
-                        <button
-                          className="grant-applications__button grant-applications__button--secondary"
-                          type="button"
-                          onClick={closeDocumentPreview}
-                        >
-                          Close
-                        </button>
-                      </div>
-
-                      {documentPreview.contentType?.startsWith(
-                        "image/"
-                      ) ? (
-                        <img
-                          src={documentPreview.url}
-                          alt={documentPreview.fileName}
-                        />
-                      ) : (
-                        <iframe
-                          src={documentPreview.url}
-                          title={documentPreview.fileName}
-                        />
-                      )}
+                        <div>
+                          <dt>Payment status</dt>
+                          <dd>{disbInfo?.label || "Awaiting Disbursement"}</dd>
+                        </div>
+                      </dl>
                     </section>
                   )}
 
-                  <h5>Verification &amp; Decision Milestones</h5>
+                  {/* 4. Eligibility Evaluation */}
+                  {selectedApplication.eligibilityEvaluation ? (
+                    <section className="grant-app-section">
+                      <h5 className="grant-app-section__title">Eligibility Evaluation</h5>
+                      <dl className="grant-applications__details-grid">
+                        <div>
+                          <dt>Result</dt>
+                          <dd><strong>{selectedApplication.eligibilityEvaluation.eligibilityStatus}</strong></dd>
+                        </div>
+                        <div>
+                          <dt>Score</dt>
+                          <dd>{selectedApplication.eligibilityEvaluation.scoreOutOf100}%</dd>
+                        </div>
+                        <div className="grant-applications__detail-wide">
+                          <dt>Explanation</dt>
+                          <dd>{selectedApplication.eligibilityEvaluation.explanation}</dd>
+                        </div>
+                      </dl>
 
-                  {selectedApplication.verificationHistory?.length ||
-                    selectedApplication.statusHistory?.length ? (
-                    <ol className="grant-applications__timeline">
-                      {[
-                        ...(selectedApplication.statusHistory || []).map(
-                          (item) => ({
-                            ...item,
-                            timelineType: "status",
-                          })
-                        ),
-
-                        ...(selectedApplication.verificationHistory || []).map(
-                          (item) => ({
-                            ...item,
-                            timelineType: "verification",
-                          })
-                        ),
-                      ]
-                        .sort(
-                          (left, right) =>
-                            new Date(left.createdAt) -
-                            new Date(right.createdAt)
-                        )
-                        .map((item) => {
-                          const actorDisplay = isBeneficiary
-                            ? item.actorName &&
-                              (item.actorName
-                                .toLowerCase()
-                                .includes("officer") ||
-                                item.actorName
-                                  .toLowerCase()
-                                  .includes("admin"))
-                              ? "Verification Officer"
-                              : item.actorName || "System"
-                            : item.actorName || "System";
-
-                          return (
-                            <li
-                              key={`${item.timelineType}-${item.id}`}
-                            >
-                              {item.timelineType ===
-                                "verification" &&
-                                `${item.stage}: `}
-
-                              <strong>
-                                {formatStatus(item.action)}
-                              </strong>
-
-                              <span>
-                                {" "}
-                                by {actorDisplay} at{" "}
-                                {new Date(
-                                  item.createdAt
-                                ).toLocaleString()}
-
-                                {!isBeneficiary &&
-                                  (item.previousStatus ||
-                                    item.newStatus) &&
-                                  ` · ${formatStatus(item.previousStatus)} → ${formatStatus(item.newStatus)}`}
-
-                                {!isBeneficiary &&
-                                  item.nextStage &&
-                                  ` · Next: ${item.nextStage}`}
-                              </span>
-
-                              {item.remarks && (
-                                <p className="grant-applications__timeline-remarks">
-                                  {item.remarks}
-                                </p>
-                              )}
+                      <div>
+                        <strong style={{ fontSize: "0.84rem", color: "#334155" }}>Mandatory criteria</strong>
+                        <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.85rem", color: "#475569" }}>
+                          {(selectedApplication.eligibilityEvaluation.mandatoryCriteria || []).map((criterion) => (
+                            <li key={criterion.criterion}>
+                              {criterion.criterion}: <strong>{criterion.status}</strong> — {criterion.explanation}
                             </li>
-                          );
-                        })}
-                    </ol>
-                  ) : (
-                    <p>
-                      Your application has not entered verification
-                      yet.
-                    </p>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div>
+                        <strong style={{ fontSize: "0.84rem", color: "#334155" }}>Custom question results</strong>
+                        <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.85rem", color: "#475569" }}>
+                          {(selectedApplication.eligibilityEvaluation.customQuestionResults || []).map((result) => (
+                            <li key={result.questionId}>
+                              {result.questionText}: {result.answer || "Not answered"} — {result.pointsEarned} pts.{" "}
+                              {result.explanation}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {(selectedApplication.eligibilityEvaluation.failedCriteria || []).length > 0 && (
+                        <div>
+                          <strong style={{ fontSize: "0.84rem", color: "#b91c1c" }}>Failed criteria</strong>
+                          <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.85rem", color: "#b91c1c" }}>
+                            {(selectedApplication.eligibilityEvaluation.failedCriteria || []).map((criterion) => (
+                              <li key={criterion}>{criterion}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {(selectedApplication.eligibilityEvaluation.missingInformation || []).length > 0 && (
+                        <div>
+                          <strong style={{ fontSize: "0.84rem", color: "#b45309" }}>Missing information</strong>
+                          <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.85rem", color: "#b45309" }}>
+                            {(selectedApplication.eligibilityEvaluation.missingInformation || []).map((information) => (
+                              <li key={information}>{information}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </section>
+                  ) : isAdmin ? (
+                    <section className="grant-app-section">
+                      <h5 className="grant-app-section__title">Eligibility Evaluation</h5>
+                      <p style={{ margin: 0, fontSize: "0.86rem", color: "#64748b" }}>
+                        No persisted eligibility evaluation is available for this application.
+                      </p>
+                    </section>
+                  ) : null}
+
+                  {/* 5. Installment Details */}
+                  {selectedApplication.status === "APPROVED" && disbSummary?.installments?.length > 0 && (
+                    <section className="grant-app-section grant-app-section--white">
+                      <h5 className="grant-app-section__title">Installment Details</h5>
+                      <div className="grant-applications__table-wrap">
+                        <table className="grant-applications__table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Stage</th>
+                              <th scope="col">Installment Amount</th>
+                              <th scope="col">Status</th>
+                              <th scope="col">Planned Date</th>
+                              <th scope="col">Release Date</th>
+                              <th scope="col">Payment Reference</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {disbSummary.installments.map((inst) => (
+                              <tr key={inst.id}>
+                                <td>Stage {inst.installmentNumber}: {inst.title}</td>
+                                <td><strong>{formatCurrencyINR(inst.amount)}</strong></td>
+                                <td>{formatStatus(inst.status)}</td>
+                                <td>{inst.plannedReleaseDate || "—"}</td>
+                                <td>
+                                  {inst.actualDisbursementDate
+                                    ? new Date(inst.actualDisbursementDate).toLocaleDateString("en-IN")
+                                    : "—"}
+                                </td>
+                                <td>{inst.paymentReference || "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
                   )}
 
-                  {[
-                    "APPROVED",
-                    "REJECTED",
-                    "WITHDRAWN",
-                  ].includes(selectedApplication.status) && (
-                      <>
-                        <h5>Final remarks</h5>
+                  {/* 6. Submitted Documents */}
+                  <section className="grant-app-section">
+                    <h5 className="grant-app-section__title">Submitted Documents</h5>
+                    {selectedApplication.documents?.length > 0 ? (
+                      <ul className="grant-app-doc-list">
+                        {selectedApplication.documents.map((document) => (
+                          <li key={document.id} className="grant-app-doc-row">
+                            <div>
+                              <strong>{document.fileName}</strong>
+                              <span style={{ color: "#64748b", marginLeft: "8px", fontSize: "0.82rem" }}>
+                                Uploaded by {document.uploadedBy || "Beneficiary"}
+                              </span>
+                            </div>
+                            <div className="grant-app-doc-row__actions">
+                              <button
+                                className="grant-applications__button grant-applications__button--secondary"
+                                type="button"
+                                onClick={() => handleDocumentPreview(selectedApplication.id, document)}
+                              >
+                                View
+                              </button>
+                              <button
+                                className="grant-applications__button grant-applications__button--secondary"
+                                type="button"
+                                onClick={() => handleDocumentDownload(selectedApplication.id, document)}
+                              >
+                                Download
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p style={{ margin: 0, fontSize: "0.86rem", color: "#64748b" }}>
+                        No supporting documents uploaded yet.
+                      </p>
+                    )}
 
-                        {selectedApplication.statusHistory?.some(
-                          (item) => item.remarks
-                        ) ? (
-                          <ul>
+                    {documentPreview && (
+                      <section
+                        className="grant-applications__document-preview"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="document-preview-heading"
+                      >
+                        <div className="grant-applications__document-preview-heading">
+                          <h3 id="document-preview-heading">{documentPreview.fileName}</h3>
+                          <button
+                            className="grant-applications__button grant-applications__button--secondary"
+                            type="button"
+                            onClick={closeDocumentPreview}
+                          >
+                            Close
+                          </button>
+                        </div>
+                        {documentPreview.contentType?.startsWith("image/") ? (
+                          <img src={documentPreview.url} alt={documentPreview.fileName} />
+                        ) : (
+                          <iframe src={documentPreview.url} title={documentPreview.fileName} />
+                        )}
+                      </section>
+                    )}
+                  </section>
+
+                  {/* 7. Verification and Decision History */}
+                  <section className="grant-app-section grant-app-section--white">
+                    <h5 className="grant-app-section__title">Verification and Decision History</h5>
+                    {selectedApplication.verificationHistory?.length ||
+                    selectedApplication.statusHistory?.length ? (
+                      <ol className="grant-applications__timeline">
+                        {[
+                          ...(selectedApplication.statusHistory || []).map((item) => ({
+                            ...item,
+                            timelineType: "status",
+                          })),
+                          ...(selectedApplication.verificationHistory || []).map((item) => ({
+                            ...item,
+                            timelineType: "verification",
+                          })),
+                        ]
+                          .sort((left, right) => new Date(left.createdAt) - new Date(right.createdAt))
+                          .map((item) => {
+                            const actorDisplay = isBeneficiary
+                              ? item.actorName &&
+                                (item.actorName.toLowerCase().includes("officer") ||
+                                  item.actorName.toLowerCase().includes("admin"))
+                                ? "Verification Officer"
+                                : item.actorName || "System"
+                              : item.actorName || "System";
+
+                            return (
+                              <li key={`${item.timelineType}-${item.id}`}>
+                                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px" }}>
+                                  <span>
+                                    {item.timelineType === "verification" && item.stage ? `${item.stage}: ` : ""}
+                                    <strong>{formatStatus(item.action)}</strong> · {actorDisplay}
+                                  </span>
+                                  <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                                    {new Date(item.createdAt).toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                                {!isBeneficiary && (item.previousStatus || item.newStatus || item.nextStage) && (
+                                  <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                                    {(item.previousStatus || item.newStatus) &&
+                                      `${formatStatus(item.previousStatus)} → ${formatStatus(item.newStatus)}`}
+                                    {item.nextStage && ` · Next: ${item.nextStage}`}
+                                  </div>
+                                )}
+                                {item.remarks && (
+                                  <p className="grant-applications__timeline-remarks">{item.remarks}</p>
+                                )}
+                              </li>
+                            );
+                          })}
+                      </ol>
+                    ) : (
+                      <p style={{ margin: 0, fontSize: "0.86rem", color: "#64748b" }}>
+                        Your application has not entered verification yet.
+                      </p>
+                    )}
+
+                    {["APPROVED", "REJECTED", "WITHDRAWN"].includes(selectedApplication.status) && (
+                      <div style={{ marginTop: "6px" }}>
+                        <strong style={{ fontSize: "0.84rem", color: "#334155" }}>Final remarks</strong>
+                        {selectedApplication.statusHistory?.some((item) => item.remarks) ? (
+                          <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.85rem", color: "#475569" }}>
                             {selectedApplication.statusHistory
                               .filter((item) => item.remarks)
                               .map((item) => (
                                 <li key={item.id}>
-                                  {formatStatus(item.action)}{" "}
-                                  by{" "}
-                                  {isBeneficiary
-                                    ? "Verification Officer"
-                                    : item.actorName}{" "}
-                                  at{" "}
-                                  {new Date(
-                                    item.createdAt
-                                  ).toLocaleString()}
-                                  : {item.remarks}
+                                  {formatStatus(item.action)} by{" "}
+                                  {isBeneficiary ? "Verification Officer" : item.actorName} at{" "}
+                                  {new Date(item.createdAt).toLocaleString("en-IN")}: {item.remarks}
                                 </li>
                               ))}
                           </ul>
-                        ) : selectedApplication.verificationHistory?.some(
-                          (item) => item.remarks
-                        ) ? (
-                          <ul>
+                        ) : selectedApplication.verificationHistory?.some((item) => item.remarks) ? (
+                          <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.85rem", color: "#475569" }}>
                             {selectedApplication.verificationHistory
                               .filter((item) => item.remarks)
                               .map((item) => (
                                 <li key={item.id}>
-                                  {formatStatus(item.action)}{" "}
-                                  by{" "}
-                                  {isBeneficiary
-                                    ? "Verification Officer"
-                                    : item.actorName}{" "}
-                                  at{" "}
-                                  {new Date(
-                                    item.createdAt
-                                  ).toLocaleString()}
-                                  : {item.remarks}
+                                  {formatStatus(item.action)} by{" "}
+                                  {isBeneficiary ? "Verification Officer" : item.actorName} at{" "}
+                                  {new Date(item.createdAt).toLocaleString("en-IN")}: {item.remarks}
                                 </li>
                               ))}
                           </ul>
                         ) : (
-                          <p>No additional remarks were provided.</p>
+                          <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+                            No additional remarks were provided.
+                          </p>
                         )}
-                      </>
+                      </div>
                     )}
-                </section>
-              </>
-            )}
+                  </section>
+                </>
+              );
+            })()}
           </section>
         )}
     </section>

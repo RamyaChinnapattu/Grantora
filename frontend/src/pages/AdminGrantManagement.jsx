@@ -924,57 +924,151 @@ export default function AdminGrantManagement() {
             </div>
           </div>
 
-          {/* Fund Allocation Breakdown Chart */}
-          <div className="mgmt-card" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.5rem", alignItems: "center" }}>
-            <div>
-              <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.1rem", fontWeight: 750 }}>
-                Treasury Allocation Breakdown
-              </h2>
-              <p style={{ margin: "0 0 1rem", fontSize: "0.84rem", color: "var(--color-text-muted)" }}>
-                Disbursed funds vs committed unpaid sanctions vs remaining scheme budget
-              </p>
-              <DonutChart
-                segments={[
-                  {
-                    label: "Disbursed Funds",
-                    value: financialTotals.totalDisbursed,
-                    color: FINTECH_CHART_COLORS.emerald,
-                  },
-                  {
-                    label: "Committed (Pending Release)",
-                    value: Math.max(0, financialTotals.totalCommitted - financialTotals.totalDisbursed),
-                    color: FINTECH_CHART_COLORS.indigo,
-                  },
-                  {
-                    label: "Remaining Uncommitted Budget",
-                    value: financialTotals.remainingBudget,
-                    color: FINTECH_CHART_COLORS.blue,
-                  },
-                ]}
-                centerLabel="Total Budget"
-                centerValue={formatCurrency(financialTotals.totalAllocated)}
-                formatValue={(v) => formatCurrency(v)}
-                emptyText="Configure scheme budgets or approve grants to visualize fund distribution."
-              />
-            </div>
+          {/* Fund Allocation Breakdown Chart — Clean Horizontal Segmented Bar */}
+          {(() => {
+            const totalAllocated = Number(financialTotals.totalAllocated) || 0;
+            const disbursed = Math.max(0, Number(financialTotals.totalDisbursed) || 0);
+            const committedUnpaid = Math.max(0, (Number(financialTotals.totalCommitted) || 0) - disbursed);
+            const remaining = Math.max(0, Number(financialTotals.remainingBudget) || 0);
+            const barDenominator = Math.max(totalAllocated, disbursed + committedUnpaid + remaining, 1);
+            const disbursedPct = (disbursed / barDenominator) * 100;
+            const committedUnpaidPct = (committedUnpaid / barDenominator) * 100;
+            const remainingPct = (remaining / barDenominator) * 100;
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "1rem", padding: "1rem", borderRadius: "14px", background: "var(--color-surface-low)", border: "1px solid var(--color-outline-variant)" }}>
-              <ProgressMeter
-                label="Sanction Utilization (Committed / Budget)"
-                value={financialTotals.totalCommitted}
-                max={financialTotals.totalAllocated || 1}
-                tone="indigo"
-                sublabel={`${formatCurrency(financialTotals.totalCommitted)} committed out of ${formatCurrency(financialTotals.totalAllocated)}`}
-              />
-              <ProgressMeter
-                label="Payout Completion (Disbursed / Committed)"
-                value={financialTotals.totalDisbursed}
-                max={financialTotals.totalCommitted || 1}
-                tone="emerald"
-                sublabel={`${formatCurrency(financialTotals.totalDisbursed)} actually transferred to beneficiaries`}
-              />
-            </div>
-          </div>
+            const segments = [
+              {
+                key: "disbursed",
+                label: "Disbursed Funds",
+                amount: disbursed,
+                pct: disbursedPct,
+                color: "#15803d",
+                bg: "#f0fdf4",
+                border: "#bbf7d0",
+              },
+              {
+                key: "committed",
+                label: "Committed but Unpaid Funds",
+                amount: committedUnpaid,
+                pct: committedUnpaidPct,
+                color: "#3b82f6",
+                bg: "#eff6ff",
+                border: "#bfdbfe",
+              },
+              {
+                key: "remaining",
+                label: "Remaining Uncommitted Budget",
+                amount: remaining,
+                pct: remainingPct,
+                color: "#94a3b8",
+                bg: "#f8fafc",
+                border: "#e2e8f0",
+              },
+            ];
+
+            return (
+              <div className="mgmt-card" style={{ display: "grid", gap: "1.25rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+                  <div>
+                    <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
+                      Treasury Allocation Breakdown
+                    </h2>
+                    <p style={{ margin: 0, fontSize: "0.84rem", color: "#64748b" }}>
+                      Disbursed funds vs. committed unpaid sanctions vs. remaining scheme budget
+                    </p>
+                  </div>
+                  <div style={{ padding: "0.6rem 1rem", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0", textAlign: "right" }}>
+                    <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                      Total Allocated Budget
+                    </div>
+                    <div style={{ fontSize: "1.25rem", fontWeight: 750, color: "#0f172a" }}>
+                      {formatCurrency(totalAllocated)}
+                    </div>
+                  </div>
+                </div>
+
+                {totalAllocated <= 0 && disbursed + committedUnpaid <= 0 ? (
+                  <p style={{ margin: 0, color: "#64748b", fontSize: "0.875rem" }}>
+                    Configure scheme budgets or approve grants to visualize fund distribution.
+                  </p>
+                ) : (
+                  <>
+                    <div
+                      role="img"
+                      aria-label={`Treasury allocation: Disbursed ${formatCurrency(disbursed)}, Committed unpaid ${formatCurrency(committedUnpaid)}, Remaining ${formatCurrency(remaining)}`}
+                      style={{
+                        display: "flex",
+                        width: "100%",
+                        height: "22px",
+                        borderRadius: "8px",
+                        overflow: "hidden",
+                        background: "#e2e8f0",
+                        border: "1px solid #cbd5e1",
+                      }}
+                    >
+                      {segments.map((seg) =>
+                        seg.pct > 0 ? (
+                          <div
+                            key={seg.key}
+                            title={`${seg.label}: ${formatCurrency(seg.amount)} (${seg.pct.toFixed(1)}%)`}
+                            style={{
+                              width: `${seg.pct}%`,
+                              backgroundColor: seg.color,
+                              transition: "width 250ms ease",
+                            }}
+                          />
+                        ) : null
+                      )}
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.85rem" }}>
+                      {segments.map((seg) => (
+                        <div
+                          key={seg.key}
+                          style={{
+                            padding: "0.75rem 0.9rem",
+                            borderRadius: "8px",
+                            background: seg.bg,
+                            border: `1px solid ${seg.border}`,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "0.25rem",
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8rem", fontWeight: 650, color: "#334155" }}>
+                            <span style={{ width: "10px", height: "10px", borderRadius: "2px", backgroundColor: seg.color, flexShrink: 0 }} />
+                            <span>{seg.label}</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
+                            <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>{formatCurrency(seg.amount)}</strong>
+                            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#475569" }}>
+                              {seg.pct.toFixed(1)}%
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem", paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0" }}>
+                  <ProgressMeter
+                    label="Sanction Utilization (Committed / Budget)"
+                    value={financialTotals.totalCommitted}
+                    max={financialTotals.totalAllocated || 1}
+                    tone="indigo"
+                    sublabel={`${formatCurrency(financialTotals.totalCommitted)} committed out of ${formatCurrency(financialTotals.totalAllocated)}`}
+                  />
+                  <ProgressMeter
+                    label="Payout Completion (Disbursed / Committed)"
+                    value={financialTotals.totalDisbursed}
+                    max={financialTotals.totalCommitted || 1}
+                    tone="emerald"
+                    sublabel={`${formatCurrency(financialTotals.totalDisbursed)} actually transferred (simulation) to beneficiaries`}
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Scheme Utilization Summary */}
           <div className="mgmt-card">

@@ -383,7 +383,6 @@
 }
 
 .dashboard-topbar__collapse,
-.dashboard-topbar__menu,
 .dashboard-notifications__button {
   display: grid;
   width: 36px;
@@ -399,7 +398,6 @@
 }
 
 .dashboard-topbar__collapse:hover,
-.dashboard-topbar__menu:hover,
 .dashboard-notifications__button:hover {
   border-color: var(--color-primary);
   color: var(--color-primary);
