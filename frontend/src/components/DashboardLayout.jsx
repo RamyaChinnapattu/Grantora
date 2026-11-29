@@ -2,27 +2,34 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   ChevronDown,
-  ChevronLeft,
   Menu,
   UserRound,
-  X,
 } from "lucide-react";
 import {
   Link,
-  NavLink,
   Outlet,
   useLocation,
 } from "react-router-dom";
 import LogoutButton from "./LogoutButton";
+import Sidebar from "./Sidebar";
 import {
-  dashboardNavigation,
+  getDisplayRoleLabel,
+  getRoleNavigation,
   roleLabels,
 } from "./dashboardNavigation";
 import "../styles/DashboardLayout.css";
 import api from "../services/api";
 
+const SIDEBAR_STORAGE_KEY = "grantora_sidebar_collapsed";
+
 function DashboardLayout({ role }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -66,16 +73,20 @@ function DashboardLayout({ role }) {
   }, []);
 
   const location = useLocation();
-  const navigation = dashboardNavigation[role] || [];
-  const currentPage = navigation.find(
-    (item) => item.path === location.pathname
-  );
+  const officerLevel = localStorage.getItem("officerLevel") || "";
+  const navigation = getRoleNavigation(role, officerLevel);
+  const displayRoleLabel = getDisplayRoleLabel(role, officerLevel);
+
+  const currentFullUrl = `${location.pathname}${location.search}`;
+  const currentPage =
+    navigation.find((item) => item.path === currentFullUrl) ||
+    navigation.find((item) => item.path.split("?")[0] === location.pathname);
+
   const title =
     currentPage?.label ||
     (location.pathname.endsWith("/profile") ? "Profile" : "Dashboard");
-  const fullName = localStorage.getItem("fullName") || roleLabels[role];
+  const fullName = localStorage.getItem("fullName") || displayRoleLabel;
   const email = localStorage.getItem("email") || "";
-  const officerLevel = localStorage.getItem("officerLevel") || "";
   const jurisdictionDistrict = localStorage.getItem("jurisdictionDistrict") || "";
   const jurisdictionState = localStorage.getItem("jurisdictionState") || "";
   const initials = fullName
@@ -90,6 +101,17 @@ function DashboardLayout({ role }) {
   const profilePath = `/${role.toLowerCase()}/profile`;
 
   const closeMobileSidebar = () => setMobileSidebarOpen(false);
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  };
 
   // Group navigation items by section preserving original order
   const navGroups = navigation.reduce((groups, item) => {
@@ -129,83 +151,17 @@ function DashboardLayout({ role }) {
         />
       )}
 
-      <aside
-        className={`dashboard-sidebar${sidebarCollapsed ? " dashboard-sidebar--collapsed" : ""}${mobileSidebarOpen ? " dashboard-sidebar--open" : ""}`}
-        aria-label={`${roleLabels[role]} navigation`}
-      >
-        <div className="dashboard-sidebar__brand-row">
-          <Link
-            className="dashboard-sidebar__brand"
-            to={dashboardNavigation[role]?.[0]?.path || "/"}
-            onClick={closeMobileSidebar}
-            aria-label="Grantora dashboard"
-            title={sidebarCollapsed ? "Grantora" : undefined}
-          >
-            <span className="dashboard-sidebar__brand-mark">G</span>
-            <span className="dashboard-sidebar__brand-copy">
-              <span className="dashboard-sidebar__brand-name">Grantora</span>
-              <span className="dashboard-sidebar__brand-tag">Grant Platform</span>
-            </span>
-          </Link>
-          <button
-            className="dashboard-sidebar__mobile-close"
-            type="button"
-            aria-label="Close navigation menu"
-            onClick={closeMobileSidebar}
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <nav className="dashboard-sidebar__nav" aria-label="Main Navigation">
-          {navGroups.map((group) => (
-            <div key={group.section} className="dashboard-sidebar__group">
-              <div className="dashboard-sidebar__section-label">
-                {group.section}
-              </div>
-              {group.items.map(({ label, path, icon: Icon }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  end
-                  title={sidebarCollapsed ? label : undefined}
-                  className={({ isActive }) =>
-                    `dashboard-sidebar__link${isActive ? " dashboard-sidebar__link--active" : ""}`
-                  }
-                  onClick={closeMobileSidebar}
-                >
-                  <span className="dashboard-sidebar__link-icon" aria-hidden="true">
-                    {Icon ? <Icon size={19} strokeWidth={1.85} /> : null}
-                  </span>
-                  <span className="dashboard-sidebar__link-label">{label}</span>
-                  <span className="dashboard-sidebar__tooltip" role="tooltip">
-                    {label}
-                  </span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <div className="dashboard-sidebar__footer">
-          <div
-            className="dashboard-sidebar__user"
-            title={sidebarCollapsed ? `${fullName} (${roleLabels[role]})` : undefined}
-          >
-            <span className="dashboard-sidebar__avatar" aria-hidden="true">
-              {initials || "G"}
-            </span>
-            <span className="dashboard-sidebar__user-copy">
-              <strong>{fullName}</strong>
-              <span>{roleLabels[role]}</span>
-            </span>
-          </div>
-          <LogoutButton
-            className="dashboard-sidebar__logout"
-            isCollapsed={sidebarCollapsed}
-          />
-        </div>
-      </aside>
+      <Sidebar
+        role={role}
+        displayRoleLabel={displayRoleLabel}
+        navGroups={navGroups}
+        fullName={fullName}
+        initials={initials}
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onToggleCollapse={toggleSidebarCollapse}
+        onCloseMobile={closeMobileSidebar}
+      />
 
       <div className="dashboard-main">
         <header className="dashboard-topbar">
@@ -225,22 +181,9 @@ function DashboardLayout({ role }) {
             >
               <Menu size={20} />
             </button>
-            <button
-              className="dashboard-topbar__collapse"
-              type="button"
-              aria-label={
-                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-              }
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            >
-              <ChevronLeft
-                size={18}
-                className={sidebarCollapsed ? "is-reversed" : ""}
-              />
-            </button>
             <div className="dashboard-topbar__breadcrumb">
               <span className="dashboard-topbar__eyebrow">
-                {roleLabels[role]} Portal
+                {displayRoleLabel} Portal
               </span>
               <h1>{title}</h1>
             </div>

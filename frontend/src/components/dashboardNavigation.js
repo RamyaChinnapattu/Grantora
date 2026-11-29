@@ -3,6 +3,7 @@ import {
   Bell,
   CircleDollarSign,
   ClipboardList,
+  FileBarChart2,
   FileClock,
   FilePlus2,
   FolderKanban,
@@ -11,6 +12,96 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
+
+const officerNavByLevel = {
+  FIELD: [
+    { label: "Dashboard", path: "/officer-dashboard", icon: LayoutDashboard, section: "Overview" },
+    {
+      label: "My Applications",
+      path: "/officer/applications",
+      icon: ClipboardList,
+      section: "Review & Verification",
+    },
+    {
+      label: "Review & Verification",
+      path: "/officer/review-verification?tab=compliance",
+      icon: BadgeCheck,
+      section: "Review & Verification",
+    },
+    {
+      label: "Expenditure Reports",
+      path: "/officer/review-verification?tab=expenditure",
+      icon: FileBarChart2,
+      section: "Review & Verification",
+    },
+    {
+      label: "Verification History",
+      path: "/officer/history",
+      icon: FileClock,
+      section: "Review & Verification",
+    },
+    { label: "Notifications", path: "/officer/notifications", icon: Bell, section: "Account" },
+    { label: "Profile", path: "/officer/profile", icon: UserRound, section: "Account" },
+  ],
+  DISTRICT: [
+    { label: "Dashboard", path: "/officer-dashboard", icon: LayoutDashboard, section: "Overview" },
+    {
+      label: "District Review Queue",
+      path: "/officer/applications",
+      icon: ClipboardList,
+      section: "Review & Verification",
+    },
+    {
+      label: "Review & Verification",
+      path: "/officer/review-verification?tab=compliance",
+      icon: BadgeCheck,
+      section: "Review & Verification",
+    },
+    {
+      label: "Expenditure Reports",
+      path: "/officer/review-verification?tab=expenditure",
+      icon: FileBarChart2,
+      section: "Review & Verification",
+    },
+    {
+      label: "Verification History",
+      path: "/officer/history",
+      icon: FileClock,
+      section: "Review & Verification",
+    },
+    { label: "Notifications", path: "/officer/notifications", icon: Bell, section: "Account" },
+    { label: "Profile", path: "/officer/profile", icon: UserRound, section: "Account" },
+  ],
+  FINANCE: [
+    { label: "Dashboard", path: "/officer-dashboard", icon: LayoutDashboard, section: "Overview" },
+    {
+      label: "Finance Review Queue",
+      path: "/officer/applications",
+      icon: ClipboardList,
+      section: "Review & Verification",
+    },
+    {
+      label: "Expenditure Reports",
+      path: "/officer/review-verification?tab=expenditure",
+      icon: FileBarChart2,
+      section: "Review & Verification",
+    },
+    {
+      label: "Simulated Payment Management",
+      path: "/officer/review-verification?tab=releases",
+      icon: CircleDollarSign,
+      section: "Grants & Finance",
+    },
+    {
+      label: "Verification History",
+      path: "/officer/history",
+      icon: FileClock,
+      section: "Grants & Finance",
+    },
+    { label: "Notifications", path: "/officer/notifications", icon: Bell, section: "Account" },
+    { label: "Profile", path: "/officer/profile", icon: UserRound, section: "Account" },
+  ],
+};
 
 export const dashboardNavigation = {
   ADMIN: [
@@ -26,13 +117,13 @@ export const dashboardNavigation = {
       label: "Applications & Verification",
       path: "/admin/applications",
       icon: ClipboardList,
-      section: "Review & Finance",
+      section: "Grants & Finance",
     },
     {
       label: "Grant Management",
       path: "/admin/grant-management",
       icon: CircleDollarSign,
-      section: "Review & Finance",
+      section: "Grants & Finance",
     },
     { label: "Audit Logs", path: "/admin/audit-logs", icon: FileClock, section: "Governance" },
     { label: "Workflow Settings", path: "/admin/workflow-settings", icon: Settings2, section: "Governance" },
@@ -57,45 +148,41 @@ export const dashboardNavigation = {
       icon: FilePlus2,
       section: "Applications",
     },
-    { label: "My Grant", path: "/beneficiary/my-grant", icon: CircleDollarSign, section: "Grants & Account" },
-    { label: "My Profile", path: "/beneficiary/profile", icon: UserRound, section: "Grants & Account" },
+    { label: "My Grant", path: "/beneficiary/my-grant", icon: CircleDollarSign, section: "Grants & Finance" },
+    { label: "My Profile", path: "/beneficiary/profile", icon: UserRound, section: "Account" },
     {
       label: "Notifications",
       path: "/beneficiary/notifications",
       icon: Bell,
-      section: "Grants & Account",
+      section: "Account",
     },
   ],
-  OFFICER: [
-    { label: "Dashboard", path: "/officer-dashboard", icon: LayoutDashboard, section: "Overview" },
-    {
-      label: "My Applications",
-      path: "/officer/applications",
-      icon: ClipboardList,
-      section: "Work Queues",
-    },
-    {
-      label: "Review & Verification",
-      path: "/officer/review-verification",
-      icon: BadgeCheck,
-      section: "Work Queues",
-    },
-    {
-      label: "Verification History",
-      path: "/officer/history",
-      icon: FileClock,
-      section: "Work Queues",
-    },
-    { label: "Notifications", path: "/officer/notifications", icon: Bell, section: "Account" },
-    { label: "Profile", path: "/officer/profile", icon: UserRound, section: "Account" },
-  ],
+  OFFICER: officerNavByLevel.FIELD,
 };
+
+export function getRoleNavigation(role, officerLevel = "") {
+  if (role === "OFFICER") {
+    const normalizedLevel = (officerLevel || "").toUpperCase();
+    return officerNavByLevel[normalizedLevel] || officerNavByLevel.FIELD;
+  }
+  return dashboardNavigation[role] || [];
+}
 
 export const roleLabels = {
   ADMIN: "Administrator",
   BENEFICIARY: "Beneficiary",
   OFFICER: "Officer",
 };
+
+export function getDisplayRoleLabel(role, officerLevel = "") {
+  if (role === "OFFICER") {
+    const level = (officerLevel || "").toUpperCase();
+    if (level === "FIELD") return "Field Officer";
+    if (level === "DISTRICT") return "District Officer";
+    if (level === "FINANCE") return "Finance Officer";
+  }
+  return roleLabels[role] || "Portal";
+}
 
 export const dashboardHomePaths = {
   ADMIN: "/admin-dashboard",

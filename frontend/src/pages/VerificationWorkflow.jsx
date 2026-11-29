@@ -11,13 +11,11 @@ import {
   FileClock,
   FileText,
   Filter,
-  Layers,
   RefreshCw,
   Search,
   ShieldCheck,
   UserCheck,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import api from "../services/api";
@@ -36,24 +34,6 @@ import {
   getDisbursementSummary,
 } from "../utils/applicationDisbursement";
 import "../styles/VerificationWorkflow.css";
-
-const emptyOfficer = {
-  fullName: "",
-  email: "",
-  password: "",
-  phone: "",
-  officerLevel: "FIELD",
-  jurisdictionState: "",
-  jurisdictionDistrict: "",
-};
-
-const emptyRule = {
-  minimumScore: "0",
-  maximumScore: "100",
-  minimumAmount: "0",
-  maximumAmount: "",
-  priority: "NORMAL",
-};
 
 const stageNames = {
   FIELD: "Field Officer",
@@ -103,7 +83,6 @@ function VerificationWorkflow({ historyOnly = false }) {
   const [queueApplications, setQueueApplications] = useState([]);
   const [historyApplications, setHistoryApplications] = useState([]);
   const [officers, setOfficers] = useState([]);
-  const [rules, setRules] = useState([]);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -123,10 +102,6 @@ function VerificationWorkflow({ historyOnly = false }) {
   const [formValidationWarning, setFormValidationWarning] = useState("");
 
   // Admin forms
-  const [officerForm, setOfficerForm] = useState(emptyOfficer);
-  const [ruleForm, setRuleForm] = useState(emptyRule);
-  const [editingOfficer, setEditingOfficer] = useState(null);
-  const [editingRule, setEditingRule] = useState(null);
   const [assignmentOfficerId, setAssignmentOfficerId] = useState("");
 
   // Modals and states
@@ -146,7 +121,7 @@ function VerificationWorkflow({ historyOnly = false }) {
       const tasks = [queuePromise, historyPromise];
 
       if (isAdmin) {
-        tasks.push(api.get("/users"), api.get("/verification/routing-rules"));
+        tasks.push(api.get("/users"));
       }
 
       const results = await Promise.all(tasks);
@@ -156,14 +131,12 @@ function VerificationWorkflow({ historyOnly = false }) {
       setQueueApplications(Array.isArray(queueRes.data) ? queueRes.data : []);
       setHistoryApplications(Array.isArray(historyRes.data) ? historyRes.data : []);
 
-      if (isAdmin && results[2] && results[3]) {
+      if (isAdmin && results[2]) {
         const usersRes = results[2];
-        const rulesRes = results[3];
 
         setOfficers(
           (usersRes.data || []).filter((user) => user.role === "OFFICER")
         );
-        setRules(rulesRes.data || []);
       }
     } catch (requestError) {
       setError(messageFrom(requestError, "Unable to load verification workflow data."));
@@ -591,114 +564,6 @@ function VerificationWorkflow({ historyOnly = false }) {
     }
   };
 
-  const handleOfficerCreate = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setNotice("");
-
-    try {
-      await api.post("/users", {
-        ...officerForm,
-        role: "OFFICER",
-        active: true,
-        jurisdictionDistrict:
-          officerForm.officerLevel === "FINANCE"
-            ? null
-            : officerForm.jurisdictionDistrict,
-      });
-
-      setOfficerForm(emptyOfficer);
-      setNotice("Verification officer account created and assigned to jurisdiction.");
-      await loadData();
-    } catch (requestError) {
-      setError(messageFrom(requestError, "Unable to create the officer."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleOfficerUpdate = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-
-    try {
-      await api.put(`/users/${editingOfficer.id}`, {
-        ...editingOfficer,
-        role: "OFFICER",
-        password: undefined,
-        jurisdictionDistrict:
-          editingOfficer.officerLevel === "FINANCE"
-            ? null
-            : editingOfficer.jurisdictionDistrict,
-      });
-
-      setEditingOfficer(null);
-      setNotice("Officer jurisdiction and scope updated.");
-      await loadData();
-    } catch (requestError) {
-      setError(messageFrom(requestError, "Unable to update officer assignment."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRuleCreate = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-
-    try {
-      const payload = {
-        ...ruleForm,
-        minimumScore: Number(ruleForm.minimumScore),
-        maximumScore: Number(ruleForm.maximumScore),
-        minimumAmount: Number(ruleForm.minimumAmount),
-        maximumAmount:
-          ruleForm.maximumAmount === "" ? null : Number(ruleForm.maximumAmount),
-      };
-
-      if (editingRule) {
-        await api.put(`/verification/routing-rules/${editingRule.id}`, payload);
-      } else {
-        await api.post("/verification/routing-rules", payload);
-      }
-
-      setRuleForm(emptyRule);
-      setEditingRule(null);
-      setNotice(editingRule ? "Workflow routing rule updated." : "Workflow routing rule saved.");
-      await loadData();
-    } catch (requestError) {
-      setError(messageFrom(requestError, "Unable to save routing rule."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRuleDelete = async (ruleId) => {
-    if (
-      !window.confirm(
-        "Delete this routing rule? Existing applications will retain their priority."
-      )
-    ) {
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-
-    try {
-      await api.delete(`/verification/routing-rules/${ruleId}`);
-      setNotice("Routing rule deleted successfully.");
-      await loadData();
-    } catch (requestError) {
-      setError(messageFrom(requestError, "Unable to delete routing rule."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   // Header content based on level and page mode
   const portalHeading = useMemo(() => {
     if (historyOnly) {
@@ -746,7 +611,7 @@ function VerificationWorkflow({ historyOnly = false }) {
               className={loading ? "spin" : ""}
               aria-hidden="true"
             />
-            {loading ? "Refreshing…" : "Refresh"}
+            {loading ? "Refreshingâ€¦" : "Refresh"}
           </button>
         }
       />
@@ -1037,30 +902,6 @@ function VerificationWorkflow({ historyOnly = false }) {
             <span>Verification History</span>
             <span className="verification-tab__badge">{stats.totalHistory}</span>
           </button>
-
-          <button
-            type="button"
-            className={`verification-tab ${activeTab === "officers" ? "verification-tab--active" : ""}`}
-            onClick={() => {
-              setActiveTab("officers");
-              setSelected(null);
-            }}
-          >
-            <Users size={16} aria-hidden="true" />
-            <span>Officer Management</span>
-          </button>
-
-          <button
-            type="button"
-            className={`verification-tab ${activeTab === "rules" ? "verification-tab--active" : ""}`}
-            onClick={() => {
-              setActiveTab("rules");
-              setSelected(null);
-            }}
-          >
-            <Layers size={16} aria-hidden="true" />
-            <span>Workflow Routing Rules</span>
-          </button>
         </nav>
       )}
 
@@ -1092,7 +933,7 @@ function VerificationWorkflow({ historyOnly = false }) {
 
               <input
                 type="text"
-                placeholder="Search by ID, applicant name, scheme, district or state…"
+                placeholder="Search by ID, applicant name, scheme, district or stateâ€¦"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search verification applications"
@@ -1148,7 +989,7 @@ function VerificationWorkflow({ historyOnly = false }) {
             {loading ? (
               <div className="verification-empty">
                 <RefreshCw size={24} className="spin" />
-                <p>Loading applications…</p>
+                <p>Loading applicationsâ€¦</p>
               </div>
             ) : filteredApplications.length === 0 ? (
               <div className="verification-empty">
@@ -1264,7 +1105,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                             <span className="verification-assignee-badge">
                               {disbInfo.label}
                               {disbSummary && disbSummary.totalApprovedAmount > 0
-                                ? ` · ${formatCurrencyINR(disbSummary.disbursedAmount)} / ${formatCurrencyINR(disbSummary.totalApprovedAmount)}`
+                                ? ` Â· ${formatCurrencyINR(disbSummary.disbursedAmount)} / ${formatCurrencyINR(disbSummary.totalApprovedAmount)}`
                                 : ""}
                             </span>
                           );
@@ -1367,21 +1208,21 @@ function VerificationWorkflow({ historyOnly = false }) {
                 <dd>{selected.beneficiaryName}</dd>
 
                 <dt>Email</dt>
-                <dd>{selected.beneficiaryDetails?.email || "—"}</dd>
+                <dd>{selected.beneficiaryDetails?.email || "â€”"}</dd>
 
                 <dt>Phone</dt>
-                <dd>{selected.beneficiaryDetails?.phone || "—"}</dd>
+                <dd>{selected.beneficiaryDetails?.phone || "â€”"}</dd>
 
                 <dt>Date of Birth</dt>
                 <dd>
-                  {selected.beneficiaryDetails?.dateOfBirth || "—"}
+                  {selected.beneficiaryDetails?.dateOfBirth || "â€”"}
                   {calculateAge(selected.beneficiaryDetails?.dateOfBirth) != null
                     ? ` (Age: ${calculateAge(selected.beneficiaryDetails?.dateOfBirth)} yrs)`
                     : ""}
                 </dd>
 
                 <dt>Address</dt>
-                <dd>{selected.beneficiaryDetails?.address || "—"}</dd>
+                <dd>{selected.beneficiaryDetails?.address || "â€”"}</dd>
 
                 <dt>District / State</dt>
                 <dd>
@@ -1390,17 +1231,17 @@ function VerificationWorkflow({ historyOnly = false }) {
                     selected.beneficiaryDetails?.state,
                   ]
                     .filter(Boolean)
-                    .join(", ") || "—"}
+                    .join(", ") || "â€”"}
                 </dd>
 
                 <dt>Category</dt>
-                <dd>{selected.beneficiaryDetails?.category || "—"}</dd>
+                <dd>{selected.beneficiaryDetails?.category || "â€”"}</dd>
 
                 <dt>Annual Income</dt>
                 <dd>
                   {selected.beneficiaryDetails?.annualIncome != null
                     ? formatAmount(selected.beneficiaryDetails.annualIncome)
-                    : "—"}
+                    : "â€”"}
                 </dd>
               </dl>
             </section>
@@ -1445,9 +1286,9 @@ function VerificationWorkflow({ historyOnly = false }) {
                   <p>
                     <strong>Score:</strong>{" "}
                     <strong>
-                      {selected.eligibilityEvaluation?.scoreOutOf100 ?? "—"} / 100
+                      {selected.eligibilityEvaluation?.scoreOutOf100 ?? "â€”"} / 100
                     </strong>{" "}
-                    (Threshold: {selected.eligibilityThreshold ?? "—"}%)
+                    (Threshold: {selected.eligibilityThreshold ?? "â€”"}%)
                   </p>
 
                   {selected.eligibilityEvaluation?.explanation && (
@@ -1458,7 +1299,7 @@ function VerificationWorkflow({ historyOnly = false }) {
 
                   <p>
                     <strong>Approval Workflow:</strong>{" "}
-                    Field verification → District review → Finance final approval
+                    Field verification â†’ District review â†’ Finance final approval
                   </p>
                 </div>
               </div>
@@ -1481,11 +1322,11 @@ function VerificationWorkflow({ historyOnly = false }) {
                         <div>
                           <strong>{document.fileName}</strong>
                           <span>
-                            {(document.fileSize / 1024).toFixed(1)} KB · Uploaded by{" "}
+                            {(document.fileSize / 1024).toFixed(1)} KB Â· Uploaded by{" "}
                             {document.uploadedBy} on{" "}
                             {document.uploadedAt
                               ? new Date(document.uploadedAt).toLocaleString()
-                              : "—"}
+                              : "â€”"}
                           </span>
                         </div>
                       </div>
@@ -1551,7 +1392,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                             : "unchecked"
                         }
                       >
-                        {previousStageSummary.field.identityVerified ? "✓" : "✗"} Identity Verified
+                        {previousStageSummary.field.identityVerified ? "âœ“" : "âœ—"} Identity Verified
                       </span>
 
                       <span
@@ -1561,7 +1402,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                             : "unchecked"
                         }
                       >
-                        {previousStageSummary.field.addressVerified ? "✓" : "✗"} Address Verified
+                        {previousStageSummary.field.addressVerified ? "âœ“" : "âœ—"} Address Verified
                       </span>
 
                       <span
@@ -1571,7 +1412,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                             : "unchecked"
                         }
                       >
-                        {previousStageSummary.field.documentsVerified ? "✓" : "✗"} Documents Verified
+                        {previousStageSummary.field.documentsVerified ? "âœ“" : "âœ—"} Documents Verified
                       </span>
 
                       <span
@@ -1581,7 +1422,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                             : "unchecked"
                         }
                       >
-                        {previousStageSummary.field.applicationDetailsVerified ? "✓" : "✗"} Details Verified
+                        {previousStageSummary.field.applicationDetailsVerified ? "âœ“" : "âœ—"} Details Verified
                       </span>
                     </div>
 
@@ -1656,19 +1497,19 @@ function VerificationWorkflow({ historyOnly = false }) {
                         </strong>
 
                         <span>
-                          {item.actorName || "System"} ·{" "}
+                          {item.actorName || "System"} Â·{" "}
                           {new Date(item.createdAt).toLocaleString()}
 
                           {item.previousStatus || item.newStatus
-                            ? ` · ${item.previousStatus || "—"} → ${item.newStatus || "—"}`
+                            ? ` Â· ${item.previousStatus || "â€”"} â†’ ${item.newStatus || "â€”"}`
                             : ""}
 
                           {item.nextStage
-                            ? ` · Next: ${stageNames[item.nextStage] || item.nextStage}`
+                            ? ` Â· Next: ${stageNames[item.nextStage] || item.nextStage}`
                             : ""}
 
                           {item.assignedOfficerName
-                            ? ` · Assigned to ${item.assignedOfficerName}`
+                            ? ` Â· Assigned to ${item.assignedOfficerName}`
                             : ""}
                         </span>
 
@@ -1818,10 +1659,10 @@ function VerificationWorkflow({ historyOnly = false }) {
                     }}
                     placeholder={
                       decision === "NEEDS_CORRECTION"
-                        ? "Specify exactly what corrections or documents are required from the beneficiary…"
+                        ? "Specify exactly what corrections or documents are required from the beneficiaryâ€¦"
                         : decision === "REJECTED"
-                          ? "State the official reason for rejecting this application…"
-                          : "Enter optional verification remarks or recommendations…"
+                          ? "State the official reason for rejecting this applicationâ€¦"
+                          : "Enter optional verification remarks or recommendationsâ€¦"
                     }
                     maxLength={2000}
                     rows={3}
@@ -1836,7 +1677,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                   disabled={saving || !decision}
                 >
                   <ShieldCheck size={16} />
-                  {saving ? "Saving Decision…" : "Record Decision"}
+                  {saving ? "Saving Decisionâ€¦" : "Record Decision"}
                 </button>
 
                 <button
@@ -1905,7 +1746,7 @@ function VerificationWorkflow({ historyOnly = false }) {
 
                   {assignableOfficers.map((officer) => (
                     <option key={officer.id} value={officer.id}>
-                      {officer.fullName} · {officer.email} (
+                      {officer.fullName} Â· {officer.email} (
                       {officer.jurisdictionDistrict || officer.jurisdictionState})
                     </option>
                   ))}
@@ -1933,8 +1774,8 @@ function VerificationWorkflow({ historyOnly = false }) {
                 <p className="verification-hint">
                   No active officer is currently configured matching this stage
                   and jurisdiction ({selected.beneficiaryDetails?.district},{" "}
-                  {selected.beneficiaryDetails?.state}). Add an officer in the
-                  Officer Management tab.
+                  {selected.beneficiaryDetails?.state}). Add an officer in
+                  Beneficiary &amp; Officer Management.
                 </p>
               )}
             </form>
@@ -1983,492 +1824,6 @@ function VerificationWorkflow({ historyOnly = false }) {
             </div>
           </div>
         </div>
-      )}
-
-      {/* ADMIN OFFICERS MANAGEMENT TAB */}
-      {isAdmin && activeTab === "officers" && (
-        <section className="verification-admin-panel">
-          <h3>Officer Account Management</h3>
-          <p>
-            Create officer accounts and assign their review level and geographic
-            jurisdiction.
-          </p>
-
-          <form
-            className="verification-form-grid"
-            onSubmit={handleOfficerCreate}
-          >
-            <label>
-              Full Name <span className="required">*</span>
-              <input
-                required
-                value={officerForm.fullName}
-                onChange={(e) =>
-                  setOfficerForm({
-                    ...officerForm,
-                    fullName: e.target.value,
-                  })
-                }
-                placeholder="e.g. Rajesh Kumar"
-              />
-            </label>
-
-            <label>
-              Email <span className="required">*</span>
-              <input
-                type="email"
-                required
-                value={officerForm.email}
-                onChange={(e) =>
-                  setOfficerForm({
-                    ...officerForm,
-                    email: e.target.value,
-                  })
-                }
-                placeholder="officer@grantora.gov.in"
-              />
-            </label>
-
-            <label>
-              Password <span className="required">*</span>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={officerForm.password}
-                onChange={(e) =>
-                  setOfficerForm({
-                    ...officerForm,
-                    password: e.target.value,
-                  })
-                }
-                placeholder="Min 8 characters"
-              />
-            </label>
-
-            <label>
-              Phone
-              <input
-                value={officerForm.phone}
-                onChange={(e) =>
-                  setOfficerForm({
-                    ...officerForm,
-                    phone: e.target.value,
-                  })
-                }
-                placeholder="+91..."
-              />
-            </label>
-
-            <label>
-              Review Level <span className="required">*</span>
-              <select
-                value={officerForm.officerLevel}
-                onChange={(e) =>
-                  setOfficerForm({
-                    ...officerForm,
-                    officerLevel: e.target.value,
-                    jurisdictionDistrict:
-                      e.target.value === "FINANCE"
-                        ? ""
-                        : officerForm.jurisdictionDistrict,
-                  })
-                }
-              >
-                <option value="FIELD">Field Officer</option>
-                <option value="DISTRICT">District Officer</option>
-                <option value="FINANCE">Finance Officer</option>
-              </select>
-            </label>
-
-            <label>
-              State <span className="required">*</span>
-              <input
-                required
-                value={officerForm.jurisdictionState}
-                onChange={(e) =>
-                  setOfficerForm({
-                    ...officerForm,
-                    jurisdictionState: e.target.value,
-                  })
-                }
-                placeholder="e.g. Karnataka"
-              />
-            </label>
-
-            {officerForm.officerLevel !== "FINANCE" && (
-              <label>
-                District <span className="required">*</span>
-                <input
-                  required
-                  value={officerForm.jurisdictionDistrict}
-                  onChange={(e) =>
-                    setOfficerForm({
-                      ...officerForm,
-                      jurisdictionDistrict: e.target.value,
-                    })
-                  }
-                  placeholder="e.g. Bangalore Urban"
-                />
-              </label>
-            )}
-
-            <div className="verification-form-grid__actions">
-              <button
-                className="verification-button verification-button--primary"
-                type="submit"
-                disabled={saving}
-              >
-                <UserCheck size={16} /> Add Officer
-              </button>
-            </div>
-          </form>
-
-          <div className="verification-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Level</th>
-                  <th>Jurisdiction</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {officers.map((officer) => (
-                  <tr key={officer.id}>
-                    <td>
-                      <strong>{officer.fullName}</strong>
-                    </td>
-                    <td>{officer.email}</td>
-                    <td>
-                      <span
-                        className={`verification-tag verification-tag--stage verification-tag--stage-${(officer.officerLevel || "").toLowerCase()}`}
-                      >
-                        {stageNames[officer.officerLevel] ||
-                          officer.officerLevel ||
-                          "Unassigned"}
-                      </span>
-                    </td>
-                    <td>
-                      {[officer.jurisdictionDistrict, officer.jurisdictionState]
-                        .filter(Boolean)
-                        .join(", ") || "All"}
-                    </td>
-                    <td>
-                      <button
-                        className="verification-button"
-                        type="button"
-                        onClick={() =>
-                          setEditingOfficer({
-                            ...officer,
-                            officerLevel: officer.officerLevel || "FIELD",
-                          })
-                        }
-                      >
-                        Edit Scope
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {officers.length === 0 && (
-                  <tr>
-                    <td colSpan="5">
-                      No verification officers configured yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {editingOfficer && (
-            <form
-              className="verification-form-grid verification-form--edit"
-              onSubmit={handleOfficerUpdate}
-            >
-              <h4>Edit Scope for {editingOfficer.fullName}</h4>
-
-              <label>
-                Review Level
-                <select
-                  value={editingOfficer.officerLevel}
-                  onChange={(e) =>
-                    setEditingOfficer({
-                      ...editingOfficer,
-                      officerLevel: e.target.value,
-                      jurisdictionDistrict:
-                        e.target.value === "FINANCE"
-                          ? ""
-                          : editingOfficer.jurisdictionDistrict,
-                    })
-                  }
-                >
-                  <option value="FIELD">Field Officer</option>
-                  <option value="DISTRICT">District Officer</option>
-                  <option value="FINANCE">Finance Officer</option>
-                </select>
-              </label>
-
-              <label>
-                State
-                <input
-                  required
-                  value={editingOfficer.jurisdictionState || ""}
-                  onChange={(e) =>
-                    setEditingOfficer({
-                      ...editingOfficer,
-                      jurisdictionState: e.target.value,
-                    })
-                  }
-                />
-              </label>
-
-              {editingOfficer.officerLevel !== "FINANCE" && (
-                <label>
-                  District
-                  <input
-                    required
-                    value={editingOfficer.jurisdictionDistrict || ""}
-                    onChange={(e) =>
-                      setEditingOfficer({
-                        ...editingOfficer,
-                        jurisdictionDistrict: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-              )}
-
-              <div className="verification-form-grid__actions">
-                <button
-                  className="verification-button verification-button--primary"
-                  type="submit"
-                  disabled={saving}
-                >
-                  Save Changes
-                </button>
-
-                <button
-                  className="verification-button"
-                  type="button"
-                  onClick={() => setEditingOfficer(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
-
-      {/* ADMIN ROUTING RULES TAB */}
-      {isAdmin && activeTab === "rules" && (
-        <section className="verification-admin-panel">
-          <h3>Score, Grant Amount, and Approval Routing Rules</h3>
-
-          <p>
-            Every application follows Field verification → District review →
-            Finance final approval. Configure score and grant-amount ranges to
-            determine queue priority.
-          </p>
-
-          <form
-            className="verification-form-grid"
-            onSubmit={handleRuleCreate}
-          >
-            <label>
-              Minimum Score (0–100) <span className="required">*</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                required
-                value={ruleForm.minimumScore}
-                onChange={(e) =>
-                  setRuleForm({
-                    ...ruleForm,
-                    minimumScore: e.target.value,
-                  })
-                }
-              />
-            </label>
-
-            <label>
-              Maximum Score (0–100) <span className="required">*</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                required
-                value={ruleForm.maximumScore}
-                onChange={(e) =>
-                  setRuleForm({
-                    ...ruleForm,
-                    maximumScore: e.target.value,
-                  })
-                }
-              />
-            </label>
-
-            <label>
-              Minimum Grant Amount (₹) <span className="required">*</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                required
-                value={ruleForm.minimumAmount}
-                onChange={(e) =>
-                  setRuleForm({
-                    ...ruleForm,
-                    minimumAmount: e.target.value,
-                  })
-                }
-              />
-            </label>
-
-            <label>
-              Maximum Grant Amount (₹ optional)
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={ruleForm.maximumAmount}
-                onChange={(e) =>
-                  setRuleForm({
-                    ...ruleForm,
-                    maximumAmount: e.target.value,
-                  })
-                }
-                placeholder="Leave blank for no upper limit"
-              />
-            </label>
-
-            <label>
-              Queue Priority <span className="required">*</span>
-              <select
-                value={ruleForm.priority}
-                onChange={(e) =>
-                  setRuleForm({
-                    ...ruleForm,
-                    priority: e.target.value,
-                  })
-                }
-              >
-                <option value="NORMAL">Normal</option>
-                <option value="PRIORITY">Priority</option>
-                <option value="URGENT">Urgent</option>
-              </select>
-            </label>
-
-            <div className="verification-form-grid__actions">
-              <button
-                className="verification-button verification-button--primary"
-                type="submit"
-                disabled={saving}
-              >
-                {editingRule ? "Update Routing Rule" : "Add Routing Rule"}
-              </button>
-
-              {editingRule && (
-                <button
-                  className="verification-button"
-                  type="button"
-                  onClick={() => {
-                    setEditingRule(null);
-                    setRuleForm(emptyRule);
-                  }}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-
-          <div className="verification-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Score Range</th>
-                  <th>Grant Amount Range</th>
-                  <th>Priority</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {rules.map((rule) => (
-                  <tr key={rule.id}>
-                    <td>
-                      {rule.minimumScore} – {rule.maximumScore}%
-                    </td>
-
-                    <td>
-                      {formatAmount(rule.minimumAmount)} –{" "}
-                      {rule.maximumAmount == null
-                        ? "No upper limit"
-                        : formatAmount(rule.maximumAmount)}
-                    </td>
-
-                    <td>
-                      <span
-                        className={`verification-tag verification-tag--${(rule.priority || "NORMAL").toLowerCase()}`}
-                      >
-                        {rule.priority}
-                      </span>
-                    </td>
-
-                    <td>
-                      <button
-                        className="verification-button"
-                        type="button"
-                        onClick={() => {
-                          setEditingRule(rule);
-                          setRuleForm({
-                            minimumScore: String(rule.minimumScore),
-                            maximumScore: String(rule.maximumScore),
-                            minimumAmount: String(rule.minimumAmount),
-                            maximumAmount:
-                              rule.maximumAmount == null
-                                ? ""
-                                : String(rule.maximumAmount),
-                            priority: rule.priority,
-                          });
-                        }}
-                      >
-                        Edit
-                      </button>{" "}
-
-                      <button
-                        className="verification-button"
-                        type="button"
-                        disabled={saving}
-                        onClick={() => handleRuleDelete(rule.id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {rules.length === 0 && (
-                  <tr>
-                    <td colSpan="4">
-                      No custom routing rules configured. Applications default
-                      to NORMAL priority and still follow all three review stages.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
       )}
     </div>
   );
