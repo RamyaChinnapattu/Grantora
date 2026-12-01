@@ -667,21 +667,163 @@ select.grant-applications__status {
 .grant-applications__timeline li {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 14px;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-outline-variant);
   border-left: 3px solid var(--color-primary);
   background: var(--color-surface-lowest);
   border-radius: 0 8px 8px 0;
 }
 
-.grant-applications__timeline-remarks {
-  margin: 4px 0 0;
-  padding: 6px 10px;
-  background: var(--color-surface-low);
-  border-radius: 4px;
-  font-size: 0.84rem;
-  font-style: italic;
+.grant-applications__timeline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.grant-applications__timeline-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
   color: var(--color-on-surface);
+}
+
+.grant-applications__timeline-origin {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.grant-applications__timeline-origin--system {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.grant-applications__timeline-origin--user {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+}
+
+.grant-applications__timeline-transition {
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: #1e40af;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.grant-applications__timeline-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.grant-applications__timeline-remarks {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  background: var(--color-surface-low);
+  border-radius: 6px;
+  font-size: 0.84rem;
+  color: var(--color-on-surface);
+}
+
+.grant-workflow-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 6px;
+}
+
+.grant-workflow-stage {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.grant-workflow-stage__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.grant-workflow-stage__status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.grant-workflow-stage__status--done {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.grant-workflow-stage__status--active {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.grant-workflow-stage__status--warn {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.grant-workflow-stage__meta {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.grant-financial-callout {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.grant-financial-callout strong {
+  font-size: 0.9rem;
+  color: #166534;
+}
+
+.grant-financial-callout span {
+  font-size: 0.82rem;
+  color: #15803d;
+}
+
+@media (max-width: 700px) {
+  .grant-workflow-stages {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 700px) {

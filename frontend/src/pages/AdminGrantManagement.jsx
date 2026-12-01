@@ -93,6 +93,14 @@ function formatFileSize(bytes) {
   return `${n} B`;
 }
 
+function toTitleCase(value) {
+  if (!value || typeof value !== "string") return "";
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 export default function AdminGrantManagement() {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get("tab") || "overview";
@@ -850,22 +858,12 @@ export default function AdminGrantManagement() {
 
             <article className="mgmt-kpi-card">
               <span>
-                <FileCheck size={16} /> Committed Grant Amount
+                <FileCheck size={16} /> Committed Grants
               </span>
               <strong>
                 {formatCurrency(financialTotals.totalCommitted)}
               </strong>
               <small>Approved beneficiary grants</small>
-            </article>
-
-            <article className="mgmt-kpi-card">
-              <span>
-                <Layers size={16} /> Total Scheduled
-              </span>
-              <strong>
-                {formatCurrency(financialTotals.totalScheduled)}
-              </strong>
-              <small>Configured plan installments</small>
             </article>
 
             <article className="mgmt-kpi-card">
@@ -1111,9 +1109,9 @@ export default function AdminGrantManagement() {
                     <tr>
                       <th>Scheme Name</th>
                       <th>Department</th>
-                      <th>Total Budget</th>
-                      <th>Committed</th>
-                      <th>Disbursed</th>
+                      <th className="mgmt-num">Total Budget</th>
+                      <th className="mgmt-num">Committed</th>
+                      <th className="mgmt-num">Disbursed</th>
                       <th>Progress</th>
                     </tr>
                   </thead>
@@ -1149,7 +1147,7 @@ export default function AdminGrantManagement() {
                             <strong>{s.schemeName}</strong>
                           </td>
                           <td>{s.department || "General"}</td>
-                          <td>
+                          <td className="mgmt-num">
                             {isBudgetConfigured ? (
                               formatCurrency(budget)
                             ) : (
@@ -1158,8 +1156,8 @@ export default function AdminGrantManagement() {
                               </span>
                             )}
                           </td>
-                          <td>{formatCurrency(committed)}</td>
-                          <td>{formatCurrency(released)}</td>
+                          <td className="mgmt-num">{formatCurrency(committed)}</td>
+                          <td className="mgmt-num">{formatCurrency(released)}</td>
                           <td style={{ minWidth: "140px" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                               <div className="mgmt-progress-bar" style={{ flex: 1 }}>
@@ -1198,27 +1196,26 @@ export default function AdminGrantManagement() {
                   <thead>
                     <tr>
                       <th>Region</th>
-                      <th>Applications</th>
-                      <th>Approved</th>
-                      <th>Disbursed</th>
-                      <th>Compliance Rate</th>
-                      <th>Utilization</th>
+                      <th>State</th>
+                      <th className="mgmt-num">Applications</th>
+                      <th className="mgmt-num">Approved Amount</th>
+                      <th className="mgmt-num">Disbursed Amount</th>
+                      <th className="mgmt-num">Compliance Rate</th>
+                      <th className="mgmt-num">Utilization</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {regionalData.slice(0, 8).map((r, idx) => (
+                    {regionalData.slice(0, 12).map((r, idx) => (
                       <tr key={`${r.state}-${r.district}-${idx}`}>
                         <td>
-                          <strong>{r.district || "All Districts"}</strong>
-                          <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                            {r.state || "—"}
-                          </div>
+                          <strong>{toTitleCase(r.district) || "All Districts"}</strong>
                         </td>
-                        <td>{r.totalApplications ?? 0}</td>
-                        <td>{formatCurrency(r.totalApprovedAmount)}</td>
-                        <td>{formatCurrency(r.totalDisbursedAmount)}</td>
-                        <td>{Number(r.complianceRate ?? 0).toFixed(1)}%</td>
-                        <td>{Number(r.fundUtilizationRate ?? 0).toFixed(1)}%</td>
+                        <td>{toTitleCase(r.state) || "—"}</td>
+                        <td className="mgmt-num">{r.totalApplications ?? 0}</td>
+                        <td className="mgmt-num">{formatCurrency(r.totalApprovedAmount)}</td>
+                        <td className="mgmt-num">{formatCurrency(r.totalDisbursedAmount)}</td>
+                        <td className="mgmt-num">{Number(r.complianceRate ?? 0).toFixed(2)}%</td>
+                        <td className="mgmt-num">{Number(r.fundUtilizationRate ?? 0).toFixed(2)}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1259,6 +1256,24 @@ export default function AdminGrantManagement() {
             >
               <Plus size={16} /> Configure New Plan
             </button>
+          </div>
+
+          <div className="mgmt-plans-summary" aria-label="Disbursement Plan Totals">
+            <div className="mgmt-plans-summary__pill">
+              <Layers size={15} color="#4f46e5" aria-hidden="true" />
+              <span>Total Scheduled (Configured Installments):</span>
+              <strong>{formatCurrency(financialTotals.totalScheduled)}</strong>
+            </div>
+            <div className="mgmt-plans-summary__pill">
+              <FileCheck size={15} color="#2563eb" aria-hidden="true" />
+              <span>Committed Grants:</span>
+              <strong>{formatCurrency(financialTotals.totalCommitted)}</strong>
+            </div>
+            <div className="mgmt-plans-summary__pill">
+              <CheckCircle2 size={15} color="#16a34a" aria-hidden="true" />
+              <span>Active Plans:</span>
+              <strong>{plans.filter((p) => p.planStatus === "ACTIVE").length}</strong>
+            </div>
           </div>
 
           {/* Pending Applications Notice */}
@@ -1560,17 +1575,15 @@ export default function AdminGrantManagement() {
                     Submitted documents awaiting verification, waiver, or audit remarks
                   </span>
                 </div>
-                <div style={{ display: "flex", gap: "0.5rem" }}>
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                   <button
-                    className={`mgmt-btn ${complianceFilter === "PENDING" ? "primary" : "secondary"}`}
-                    style={{ padding: "0.3rem 0.6rem", fontSize: "0.75rem" }}
+                    className={`mgmt-btn mgmt-btn--table ${complianceFilter === "PENDING" ? "primary" : "secondary"}`}
                     onClick={() => setComplianceFilter("PENDING")}
                   >
                     Action Queue ({complianceQueue.length})
                   </button>
                   <button
-                    className={`mgmt-btn ${complianceFilter === "ALL" ? "primary" : "secondary"}`}
-                    style={{ padding: "0.3rem 0.6rem", fontSize: "0.75rem" }}
+                    className={`mgmt-btn mgmt-btn--table ${complianceFilter === "ALL" ? "primary" : "secondary"}`}
                     onClick={() => setComplianceFilter("ALL")}
                   >
                     All Submissions ({allComplianceItems.length})
@@ -1597,29 +1610,29 @@ export default function AdminGrantManagement() {
                         <th>Milestone</th>
                         <th>Status</th>
                         <th>Document</th>
-                        <th>Actions</th>
+                        <th className="mgmt-actions-col mgmt-actions-col--wide">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {displayedComplianceItems.map((item) => (
                         <tr key={item.id}>
-                          <td>
+                          <td style={{ minWidth: "200px", maxWidth: "300px" }}>
                             <strong>{item.requirementTitle}</strong>
                             {item.submissionNotes && (
-                              <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                              <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "2px" }}>
                                 Note: {item.submissionNotes}
                               </div>
                             )}
                             {item.verificationRemarks && (
-                              <div style={{ fontSize: "0.75rem", color: "#0369a1" }}>
+                              <div style={{ fontSize: "0.78rem", color: "#0369a1", marginTop: "2px" }}>
                                 Remarks: {item.verificationRemarks}
                               </div>
                             )}
                           </td>
-                          <td>#{item.applicationId}</td>
+                          <td style={{ whiteSpace: "nowrap" }}>#{item.applicationId}</td>
                           <td>{item.beneficiaryName || "Beneficiary"}</td>
-                          <td>{item.milestoneTitle || "Milestone"}</td>
-                          <td>
+                          <td style={{ minWidth: "150px" }}>{item.milestoneTitle || "Milestone"}</td>
+                          <td style={{ whiteSpace: "nowrap" }}>
                             <span
                               className={`mgmt-status-badge status-${item.status?.toLowerCase()}`}
                             >
@@ -1629,11 +1642,11 @@ export default function AdminGrantManagement() {
                           <td>
                             {item.hasDocument ? (
                               <button
-                                className="mgmt-btn secondary"
-                                style={{ padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
+                                className="mgmt-btn secondary mgmt-btn--table"
                                 onClick={() => handleDownloadDoc(item)}
                               >
-                                <Download size={13} /> {item.documentFileName || "View File"}
+                                <Download size={14} aria-hidden="true" />
+                                <span>{item.documentFileName || "Download File"}</span>
                               </button>
                             ) : (
                               <span style={{ color: "#94a3b8", fontSize: "0.8rem" }}>
@@ -1641,12 +1654,11 @@ export default function AdminGrantManagement() {
                               </span>
                             )}
                           </td>
-                          <td>
+                          <td className="mgmt-actions-col mgmt-actions-col--wide">
                             {["REJECTED", "APPROVED", "VERIFIED"].includes(item.status) ? (
-                              <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+                              <div className="mgmt-action-buttons">
                                 <button
-                                  className="mgmt-btn secondary"
-                                  style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
+                                  className="mgmt-btn secondary mgmt-btn--table"
                                   onClick={() => {
                                     setShowVerifyModal(item);
                                     setVerifyForm({ decision: "REOPEN", remarks: "" });
@@ -1655,8 +1667,7 @@ export default function AdminGrantManagement() {
                                   Reopen
                                 </button>
                                 <button
-                                  className="mgmt-btn secondary"
-                                  style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
+                                  className="mgmt-btn secondary mgmt-btn--table"
                                   onClick={() => {
                                     setShowVerifyModal(item);
                                     setVerifyForm({ decision: "WAIVED", remarks: "" });
@@ -1666,16 +1677,17 @@ export default function AdminGrantManagement() {
                                 </button>
                               </div>
                             ) : !["PAYMENT_ELIGIBLE", "WAIVED"].includes(item.status) ? (
-                              <button
-                                className="mgmt-btn secondary"
-                                style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
-                                onClick={() => {
-                                  setShowVerifyModal(item);
-                                  setVerifyForm({ decision: "WAIVED", remarks: "" });
-                                }}
-                              >
-                                Waive (Admin)
-                              </button>
+                              <div className="mgmt-action-buttons">
+                                <button
+                                  className="mgmt-btn secondary mgmt-btn--table"
+                                  onClick={() => {
+                                    setShowVerifyModal(item);
+                                    setVerifyForm({ decision: "WAIVED", remarks: "" });
+                                  }}
+                                >
+                                  Waive (Admin)
+                                </button>
+                              </div>
                             ) : (
                               <span style={{ color: "#64748b", fontSize: "0.8rem" }}>
                                 {item.currentReviewStage ? `At ${item.currentReviewStage}` : "Completed"}
@@ -1695,7 +1707,12 @@ export default function AdminGrantManagement() {
           {complianceTab === "cases" && (
             <div className="mgmt-card">
               <div className="mgmt-card-header">
-                <h2>Flagged Non-Compliance Cases</h2>
+                <div>
+                  <h2 style={{ margin: 0 }}>Flagged Non-Compliance Cases</h2>
+                  <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
+                    Cases flagged during sequential compliance verification requiring audit tracking
+                  </span>
+                </div>
               </div>
               {nonComplianceCases.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "2rem", color: "#64748b" }}>
@@ -1716,20 +1733,48 @@ export default function AdminGrantManagement() {
                       </tr>
                     </thead>
                     <tbody>
-                      {nonComplianceCases.map((c) => (
-                        <tr key={c.id}>
-                          <td>#{c.id}</td>
-                          <td>{c.milestoneTitle || `Milestone #${c.milestoneId}`}</td>
-                          <td>{c.reason}</td>
-                          <td>{c.severity || "MEDIUM"}</td>
-                          <td>
-                            <span className="mgmt-status-badge status-non_compliant">
-                              {c.status}
-                            </span>
-                          </td>
-                          <td>{formatDate(c.createdAt)}</td>
-                        </tr>
-                      ))}
+                      {nonComplianceCases.map((c) => {
+                        const sev = (c.severity || "MEDIUM").toUpperCase();
+                        const sevClass =
+                          sev === "HIGH" || sev === "CRITICAL"
+                            ? "high"
+                            : sev === "LOW"
+                            ? "low"
+                            : "medium";
+                        return (
+                          <tr key={c.id}>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              <strong>#{c.id}</strong>
+                            </td>
+                            <td style={{ minWidth: "180px" }}>
+                              <div>{c.milestoneTitle || `Milestone #${c.milestoneId}`}</div>
+                              {(c.applicationId || c.beneficiaryName) && (
+                                <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "2px" }}>
+                                  {c.applicationId ? `App #${c.applicationId}` : ""}
+                                  {c.applicationId && c.beneficiaryName ? " · " : ""}
+                                  {c.beneficiaryName || ""}
+                                </div>
+                              )}
+                            </td>
+                            <td className="mgmt-reason-cell">{c.reason || "—"}</td>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              <span className={`mgmt-severity-badge mgmt-severity-badge--${sevClass}`}>
+                                {sev}
+                              </span>
+                            </td>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              <span className={`mgmt-status-badge status-${(c.status || "OPEN").toLowerCase()}`}>
+                                {c.status}
+                              </span>
+                            </td>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              {c.detectedAt || c.createdAt
+                                ? formatDate(c.detectedAt || c.createdAt)
+                                : "Not recorded"}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

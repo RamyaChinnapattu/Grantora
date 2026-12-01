@@ -130,6 +130,32 @@ class ComplianceOperationsServiceTest {
         assertEquals(ComplianceStatus.OVERDUE,compliance.getStatus());assertEquals(1,result.get("overdueDetected"));verify(nonComplianceRepo).save(any());
     }
 
+    @Test void duplicateOverdueScanDoesNotCreateDuplicateNonComplianceCase(){
+        ComplianceRequirement req=new ComplianceRequirement();req.setId(8L);req.setScheme(scheme);req.setTitle("Progress report");req.setActive(true);req.setAllowedFormats("pdf");
+        compliance.setRequirement(req);compliance.setRequired(true);compliance.setSubmissionDeadline(LocalDate.now().minusDays(2));compliance.setStatus(ComplianceStatus.OVERDUE);
+        ComplianceNonCompliance existing=new ComplianceNonCompliance();ReflectionTestUtils.setField(existing,"id",99L);existing.setCompliance(compliance);existing.setReason("Existing overdue");
+        when(requirementRepo.findByActiveTrue()).thenReturn(List.of(req));when(planRepo.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+        when(complianceRepo.existsByRequirement_IdAndMilestone_Id(8L,31L)).thenReturn(true);when(complianceRepo.findAll()).thenReturn(List.of(compliance));
+        when(configRepo.findById(1L)).thenReturn(Optional.of(new DisbursementReminderConfig()));when(nonComplianceRepo.findByCompliance_Id(41L)).thenReturn(Optional.of(existing));
+        when(reminderRepo.existsByCompliance_IdAndEventTypeAndEventDate(eq(41L),eq("OVERDUE"),any())).thenReturn(true);
+        service.scanDeadlines();
+        verify(nonComplianceRepo,never()).save(any());
+        assertNotNull(existing.getDetectedAt());
+    }
+
+    @Test void historicalNullDetectedAtIsNotFabricatedInResponse(){
+        ComplianceNonCompliance historical=new ComplianceNonCompliance();
+        ReflectionTestUtils.setField(historical,"id",55L);
+        ReflectionTestUtils.setField(historical,"detectedAt",null);
+        historical.setCompliance(compliance);
+        historical.setReason("Historical overdue");
+        when(userRepo.findByEmail(officer.getEmail())).thenReturn(Optional.of(officer));
+        when(nonComplianceRepo.findAllByOrderByDetectedAtDesc()).thenReturn(List.of(historical));
+        var list=service.getNonCompliances(officer.getEmail());
+        assertEquals(1,list.size());
+        assertNull(list.get(0).detectedAt());
+    }
+
     @Test void assignedOfficerCanResolveCaseAndResolutionIsRecorded(){
         ComplianceNonCompliance item=new ComplianceNonCompliance();ReflectionTestUtils.setField(item,"id",17L);item.setCompliance(compliance);item.setReason("Late report");item.setSeverity("MEDIUM");
         when(userRepo.findByEmail(officer.getEmail())).thenReturn(Optional.of(officer));when(nonComplianceRepo.findById(17L)).thenReturn(Optional.of(item));

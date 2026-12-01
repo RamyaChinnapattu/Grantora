@@ -1523,6 +1523,71 @@ function GrantApplicationManagement() {
                     </div>
 
                     <p style={{ margin: 0, fontSize: "0.86rem", color: "#334155" }}>
+                      <strong>Approval Workflow:</strong> Field Verification → District Review → Finance Final Approval
+                    </p>
+
+                    <div className="grant-workflow-stages" aria-label="Approval Workflow Stage Summary">
+                      {[
+                        { key: "FIELD", label: "Field Verification" },
+                        { key: "DISTRICT", label: "District Review" },
+                        { key: "FINANCE", label: "Finance Final Approval" },
+                      ].map((stage, idx) => {
+                        const stageOrder = ["FIELD", "DISTRICT", "FINANCE"];
+                        const currentIdx = stageOrder.indexOf(selectedApplication.workflowStage);
+                        const latestStageEntry = [...(selectedApplication.verificationHistory || [])]
+                          .reverse()
+                          .find((h) => h.stage === stage.key);
+                        const isApproved = selectedApplication.status === "APPROVED";
+                        const isRejected = selectedApplication.status === "REJECTED";
+                        const isCorrection = selectedApplication.status === "NEEDS_CORRECTION";
+
+                        let stageStatus = "Pending";
+                        let statusTone = "";
+                        if (isApproved || (currentIdx > idx && !isRejected && !isCorrection)) {
+                          stageStatus = "Completed";
+                          statusTone = "grant-workflow-stage__status--done";
+                        } else if (currentIdx === idx) {
+                          if (isRejected) {
+                            stageStatus = "Rejected";
+                            statusTone = "grant-workflow-stage__status--warn";
+                          } else if (isCorrection) {
+                            stageStatus = "Needs Correction";
+                            statusTone = "grant-workflow-stage__status--warn";
+                          } else {
+                            stageStatus = "In Progress";
+                            statusTone = "grant-workflow-stage__status--active";
+                          }
+                        }
+
+                        return (
+                          <div key={stage.key} className="grant-workflow-stage">
+                            <div className="grant-workflow-stage__head">
+                              <span>{stage.label}</span>
+                              <span className={`grant-workflow-stage__status ${statusTone}`}>
+                                {stageStatus}
+                              </span>
+                            </div>
+                            {!isBeneficiary && currentIdx === idx && selectedApplication.assignedOfficerName && (
+                              <div className="grant-workflow-stage__meta">
+                                Officer: {selectedApplication.assignedOfficerName}
+                              </div>
+                            )}
+                            {latestStageEntry?.createdAt && (
+                              <div className="grant-workflow-stage__meta">
+                                {new Date(latestStageEntry.createdAt).toLocaleString("en-IN")}
+                              </div>
+                            )}
+                            {latestStageEntry?.remarks && (
+                              <div className="grant-workflow-stage__meta" style={{ color: "#334155" }}>
+                                {latestStageEntry.remarks}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <p style={{ margin: 0, fontSize: "0.86rem", color: "#334155" }}>
                       <strong>Current Stage:</strong> {formatStatus(selectedApplication.status)}
                       {selectedApplication.workflowStage
                         ? ` · ${
@@ -1574,6 +1639,19 @@ function GrantApplicationManagement() {
                   {selectedApplication.status === "APPROVED" && disbSummary && (
                     <section className="grant-app-section grant-app-section--white">
                       <h5 className="grant-app-section__title">Financial Summary</h5>
+                      <div className="grant-financial-callout">
+                        <strong>
+                          {disbSummary.disbursementStatus === "PARTIALLY_DISBURSED"
+                            ? `Partially Disbursed – ${disbSummary.releasedInstallmentsCount} of ${disbSummary.totalInstallmentsCount} installments`
+                            : disbSummary.disbursementStatus === "DISBURSED"
+                            ? `Fully Disbursed – ${disbSummary.releasedInstallmentsCount} of ${disbSummary.totalInstallmentsCount} installments`
+                            : `${formatStatus(disbSummary.disbursementStatus)} – ${disbSummary.releasedInstallmentsCount} of ${disbSummary.totalInstallmentsCount} installments`}
+                        </strong>
+                        <span>
+                          {formatCurrencyINR(disbSummary.disbursedAmount)} released out of{" "}
+                          {formatCurrencyINR(disbSummary.totalApprovedAmount)} approved (simulated payment records).
+                        </span>
+                      </div>
                       <dl className="grant-applications__details-grid">
                         <div>
                           <dt>Requested amount</dt>
@@ -1806,25 +1884,50 @@ function GrantApplicationManagement() {
                                 ? "Verification Officer"
                                 : item.actorName || "System"
                               : item.actorName || "System";
+                            const isSystemEvent =
+                              !item.actorName ||
+                              item.actorName.toLowerCase() === "system" ||
+                              item.action === "ASSIGNED";
+                            const hasDistinctTransition =
+                              (item.previousStatus || item.newStatus) &&
+                              item.previousStatus !== item.newStatus;
+                            const activityTitle =
+                              item.timelineType === "verification" && item.stage
+                                ? `${item.stage} — ${formatStatus(item.action)}`
+                                : formatStatus(item.action);
 
                             return (
                               <li key={`${item.timelineType}-${item.id}`}>
-                                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px" }}>
-                                  <span>
-                                    {item.timelineType === "verification" && item.stage ? `${item.stage}: ` : ""}
-                                    <strong>{formatStatus(item.action)}</strong> · {actorDisplay}
-                                  </span>
-                                  <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                                    {new Date(item.createdAt).toLocaleString("en-IN")}
-                                  </span>
-                                </div>
-                                {!isBeneficiary && (item.previousStatus || item.newStatus || item.nextStage) && (
-                                  <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                                    {(item.previousStatus || item.newStatus) &&
-                                      `${formatStatus(item.previousStatus)} → ${formatStatus(item.newStatus)}`}
-                                    {item.nextStage && ` · Next: ${item.nextStage}`}
+                                <div className="grant-applications__timeline-top">
+                                  <div className="grant-applications__timeline-title">
+                                    <strong>{activityTitle}</strong>
+                                    <span
+                                      className={`grant-applications__timeline-origin ${
+                                        isSystemEvent
+                                          ? "grant-applications__timeline-origin--system"
+                                          : "grant-applications__timeline-origin--user"
+                                      }`}
+                                    >
+                                      {isSystemEvent ? "System" : "User Action"}
+                                    </span>
                                   </div>
-                                )}
+                                  {!isBeneficiary && hasDistinctTransition && (
+                                    <span className="grant-applications__timeline-transition">
+                                      {formatStatus(item.previousStatus)} → {formatStatus(item.newStatus)}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="grant-applications__timeline-meta">
+                                  <span>{actorDisplay}</span>
+                                  <span>·</span>
+                                  <span>{new Date(item.createdAt).toLocaleString("en-IN")}</span>
+                                  {!isBeneficiary && item.nextStage && (
+                                    <>
+                                      <span>·</span>
+                                      <span>Next: {item.nextStage}</span>
+                                    </>
+                                  )}
+                                </div>
                                 {item.remarks && (
                                   <p className="grant-applications__timeline-remarks">{item.remarks}</p>
                                 )}

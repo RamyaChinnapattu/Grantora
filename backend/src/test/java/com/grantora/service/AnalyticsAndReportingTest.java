@@ -253,6 +253,98 @@ class AnalyticsAndReportingTest {
     }
 
     @Test
+    @DisplayName("Regional Analytics: Groups equivalent district/state variants and aggregates totals")
+    void testRegionalAnalyticsNormalizesCapitalizationWhitespaceAndStateVariants() {
+        Beneficiary b1 = new Beneficiary();
+        b1.setState("Tamilnadu");
+        b1.setDistrict("Chennai");
+
+        Beneficiary b2 = new Beneficiary();
+        b2.setState("Tamil Nadu");
+        b2.setDistrict(" chennai  ");
+
+        Beneficiary b3 = new Beneficiary();
+        b3.setState("  TAMIL   NADU ");
+        b3.setDistrict("CHENNAI");
+
+        GrantApplication a1 = new GrantApplication();
+        ReflectionTestUtils.setField(a1, "id", 101L);
+        a1.setBeneficiary(b1);
+        a1.setStatus(GrantApplicationStatus.APPROVED);
+        a1.setRequestedAmount(BigDecimal.valueOf(35000));
+
+        GrantApplication a2 = new GrantApplication();
+        ReflectionTestUtils.setField(a2, "id", 102L);
+        a2.setBeneficiary(b2);
+        a2.setStatus(GrantApplicationStatus.APPROVED);
+        a2.setRequestedAmount(BigDecimal.valueOf(15000));
+
+        GrantApplication a3 = new GrantApplication();
+        ReflectionTestUtils.setField(a3, "id", 103L);
+        a3.setBeneficiary(b3);
+        a3.setStatus(GrantApplicationStatus.SUBMITTED);
+        a3.setRequestedAmount(BigDecimal.valueOf(10000));
+
+        DisbursementPlan p1 = new DisbursementPlan();
+        p1.setApplication(a1);
+        p1.setPlanStatus(DisbursementPlanStatus.ACTIVE);
+        p1.setTotalDisbursedAmount(BigDecimal.valueOf(14000));
+
+        DisbursementPlan p2 = new DisbursementPlan();
+        p2.setApplication(a2);
+        p2.setPlanStatus(DisbursementPlanStatus.ACTIVE);
+        p2.setTotalDisbursedAmount(BigDecimal.valueOf(6000));
+
+        when(applicationRepository.findAllByOrderByIdDesc()).thenReturn(List.of(a1, a2, a3));
+        when(planRepository.findAll()).thenReturn(List.of(p1, p2));
+        when(milestoneRepository.findAll()).thenReturn(List.of());
+
+        List<RegionalAnalyticsResponse> regions = disbursementService.getRegionalAnalytics();
+        assertEquals(1, regions.size());
+        RegionalAnalyticsResponse chennai = regions.get(0);
+        assertEquals("Tamil Nadu", chennai.state());
+        assertEquals("Chennai", chennai.district());
+        assertEquals(3, chennai.totalApplications());
+        assertEquals(2, chennai.approvedApplications());
+        assertEquals(BigDecimal.valueOf(50000), chennai.totalApprovedAmount());
+        assertEquals(BigDecimal.valueOf(20000), chennai.totalDisbursedAmount());
+        assertEquals(BigDecimal.valueOf(30000), chennai.pendingDisbursementAmount());
+    }
+
+    @Test
+    @DisplayName("Regional Analytics: Keeps same district name separate across different states")
+    void testRegionalAnalyticsKeepsSameDistrictSeparateAcrossDifferentStates() {
+        Beneficiary b1 = new Beneficiary();
+        b1.setState("Maharashtra");
+        b1.setDistrict("Aurangabad");
+
+        Beneficiary b2 = new Beneficiary();
+        b2.setState("Bihar");
+        b2.setDistrict("aurangabad");
+
+        GrantApplication a1 = new GrantApplication();
+        ReflectionTestUtils.setField(a1, "id", 201L);
+        a1.setBeneficiary(b1);
+        a1.setStatus(GrantApplicationStatus.APPROVED);
+        a1.setRequestedAmount(BigDecimal.valueOf(25000));
+
+        GrantApplication a2 = new GrantApplication();
+        ReflectionTestUtils.setField(a2, "id", 202L);
+        a2.setBeneficiary(b2);
+        a2.setStatus(GrantApplicationStatus.APPROVED);
+        a2.setRequestedAmount(BigDecimal.valueOf(40000));
+
+        when(applicationRepository.findAllByOrderByIdDesc()).thenReturn(List.of(a1, a2));
+        when(planRepository.findAll()).thenReturn(List.of());
+        when(milestoneRepository.findAll()).thenReturn(List.of());
+
+        List<RegionalAnalyticsResponse> regions = disbursementService.getRegionalAnalytics();
+        assertEquals(2, regions.size());
+        assertTrue(regions.stream().anyMatch(r -> "Maharashtra".equals(r.state()) && "Aurangabad".equals(r.district())));
+        assertTrue(regions.stream().anyMatch(r -> "Bihar".equals(r.state()) && "Aurangabad".equals(r.district())));
+    }
+
+    @Test
     @DisplayName("Empty Dataset Safety: Zero records return clean empty lists and zero totals without exceptions")
     void testEmptyDatasetSafety() {
         when(schemeRepository.findAll()).thenReturn(List.of());

@@ -17,6 +17,7 @@ import {
   UserCheck,
   UserRound,
   X,
+  XCircle,
 } from "lucide-react";
 import api from "../services/api";
 import {
@@ -611,7 +612,7 @@ function VerificationWorkflow({ historyOnly = false }) {
               className={loading ? "spin" : ""}
               aria-hidden="true"
             />
-            {loading ? "Refreshingâ€¦" : "Refresh"}
+            {loading ? "Refreshing…" : "Refresh"}
           </button>
         }
       />
@@ -933,7 +934,7 @@ function VerificationWorkflow({ historyOnly = false }) {
 
               <input
                 type="text"
-                placeholder="Search by ID, applicant name, scheme, district or stateâ€¦"
+                placeholder="Search by ID, applicant name, scheme, district or state…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search verification applications"
@@ -989,7 +990,7 @@ function VerificationWorkflow({ historyOnly = false }) {
             {loading ? (
               <div className="verification-empty">
                 <RefreshCw size={24} className="spin" />
-                <p>Loading applicationsâ€¦</p>
+                <p>Loading applications…</p>
               </div>
             ) : filteredApplications.length === 0 ? (
               <div className="verification-empty">
@@ -1105,7 +1106,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                             <span className="verification-assignee-badge">
                               {disbInfo.label}
                               {disbSummary && disbSummary.totalApprovedAmount > 0
-                                ? ` Â· ${formatCurrencyINR(disbSummary.disbursedAmount)} / ${formatCurrencyINR(disbSummary.totalApprovedAmount)}`
+                                ? ` · ${formatCurrencyINR(disbSummary.disbursedAmount)} / ${formatCurrencyINR(disbSummary.totalApprovedAmount)}`
                                 : ""}
                             </span>
                           );
@@ -1208,21 +1209,21 @@ function VerificationWorkflow({ historyOnly = false }) {
                 <dd>{selected.beneficiaryName}</dd>
 
                 <dt>Email</dt>
-                <dd>{selected.beneficiaryDetails?.email || "â€”"}</dd>
+                <dd>{selected.beneficiaryDetails?.email || "—"}</dd>
 
                 <dt>Phone</dt>
-                <dd>{selected.beneficiaryDetails?.phone || "â€”"}</dd>
+                <dd>{selected.beneficiaryDetails?.phone || "—"}</dd>
 
                 <dt>Date of Birth</dt>
                 <dd>
-                  {selected.beneficiaryDetails?.dateOfBirth || "â€”"}
+                  {selected.beneficiaryDetails?.dateOfBirth || "—"}
                   {calculateAge(selected.beneficiaryDetails?.dateOfBirth) != null
                     ? ` (Age: ${calculateAge(selected.beneficiaryDetails?.dateOfBirth)} yrs)`
                     : ""}
                 </dd>
 
                 <dt>Address</dt>
-                <dd>{selected.beneficiaryDetails?.address || "â€”"}</dd>
+                <dd>{selected.beneficiaryDetails?.address || "—"}</dd>
 
                 <dt>District / State</dt>
                 <dd>
@@ -1231,17 +1232,17 @@ function VerificationWorkflow({ historyOnly = false }) {
                     selected.beneficiaryDetails?.state,
                   ]
                     .filter(Boolean)
-                    .join(", ") || "â€”"}
+                    .join(", ") || "—"}
                 </dd>
 
                 <dt>Category</dt>
-                <dd>{selected.beneficiaryDetails?.category || "â€”"}</dd>
+                <dd>{selected.beneficiaryDetails?.category || "—"}</dd>
 
                 <dt>Annual Income</dt>
                 <dd>
                   {selected.beneficiaryDetails?.annualIncome != null
                     ? formatAmount(selected.beneficiaryDetails.annualIncome)
-                    : "â€”"}
+                    : "—"}
                 </dd>
               </dl>
             </section>
@@ -1286,9 +1287,9 @@ function VerificationWorkflow({ historyOnly = false }) {
                   <p>
                     <strong>Score:</strong>{" "}
                     <strong>
-                      {selected.eligibilityEvaluation?.scoreOutOf100 ?? "â€”"} / 100
+                      {selected.eligibilityEvaluation?.scoreOutOf100 ?? "—"} / 100
                     </strong>{" "}
-                    (Threshold: {selected.eligibilityThreshold ?? "â€”"}%)
+                    (Threshold: {selected.eligibilityThreshold ?? "—"}%)
                   </p>
 
                   {selected.eligibilityEvaluation?.explanation && (
@@ -1299,7 +1300,7 @@ function VerificationWorkflow({ historyOnly = false }) {
 
                   <p>
                     <strong>Approval Workflow:</strong>{" "}
-                    Field verification â†’ District review â†’ Finance final approval
+                    Field verification → District review → Finance final approval
                   </p>
                 </div>
               </div>
@@ -1322,11 +1323,11 @@ function VerificationWorkflow({ historyOnly = false }) {
                         <div>
                           <strong>{document.fileName}</strong>
                           <span>
-                            {(document.fileSize / 1024).toFixed(1)} KB Â· Uploaded by{" "}
+                            {(document.fileSize / 1024).toFixed(1)} KB · Uploaded by{" "}
                             {document.uploadedBy} on{" "}
                             {document.uploadedAt
                               ? new Date(document.uploadedAt).toLocaleString()
-                              : "â€”"}
+                              : "—"}
                           </span>
                         </div>
                       </div>
@@ -1366,89 +1367,81 @@ function VerificationWorkflow({ historyOnly = false }) {
                   Previous Stage Verifications
                 </h4>
 
-                {previousStageSummary.field && (
-                  <div className="verification-previous-card">
-                    <div className="verification-previous-card__header">
-                      <span className="verification-tag verification-tag--stage verification-tag--stage-field">
-                        Field Verification
-                      </span>
+                {previousStageSummary.field && (() => {
+                  const fieldAction = (previousStageSummary.field.action || "").toUpperCase();
+                  const isFieldNegative = ["REJECT", "REJECTED", "REQUEST_CORRECTION", "NEEDS_CORRECTION"].includes(fieldAction);
+                  const fieldChecks = [
+                    { label: "Identity Verified", value: previousStageSummary.field.identityVerified },
+                    { label: "Address Verified", value: previousStageSummary.field.addressVerified },
+                    { label: "Documents Verified", value: previousStageSummary.field.documentsVerified },
+                    { label: "Details Verified", value: previousStageSummary.field.applicationDetailsVerified },
+                  ];
 
-                      <strong>
-                        Decision:{" "}
-                        {previousStageSummary.field.action.replaceAll("_", " ")}
-                      </strong>
+                  return (
+                    <div className="verification-previous-card">
+                      <div className="verification-previous-card__header">
+                        <div className="verification-previous-card__title">
+                          <span className="verification-tag verification-tag--stage verification-tag--stage-field">
+                            Field Verification
+                          </span>
+                          <strong>
+                            Decision: {fieldAction.replaceAll("_", " ")}
+                          </strong>
+                        </div>
 
-                      <span>
-                        by {previousStageSummary.field.actorName || "Field Officer"} on{" "}
-                        {new Date(previousStageSummary.field.createdAt).toLocaleString()}
-                      </span>
+                        <span className="verification-previous-card__meta">
+                          {previousStageSummary.field.actorName || "Field Officer"} ·{" "}
+                          {new Date(previousStageSummary.field.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <div className="verification-previous-checklist">
+                        {fieldChecks.map((chk) => {
+                          const stateClass = chk.value
+                            ? "checked"
+                            : isFieldNegative
+                            ? "unchecked"
+                            : "pending";
+                          return (
+                            <span key={chk.label} className={`check-pill ${stateClass}`}>
+                              {chk.value ? (
+                                <CheckCircle2 size={14} aria-hidden="true" />
+                              ) : isFieldNegative ? (
+                                <XCircle size={14} aria-hidden="true" />
+                              ) : (
+                                <Clock size={14} aria-hidden="true" />
+                              )}
+                              <span>{chk.label}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+
+                      {previousStageSummary.field.remarks && (
+                        <p className="verification-previous-remarks">
+                          <strong>Field Remarks:</strong>{" "}
+                          &ldquo;{previousStageSummary.field.remarks}&rdquo;
+                        </p>
+                      )}
                     </div>
-
-                    <div className="verification-previous-checklist">
-                      <span
-                        className={
-                          previousStageSummary.field.identityVerified
-                            ? "checked"
-                            : "unchecked"
-                        }
-                      >
-                        {previousStageSummary.field.identityVerified ? "âœ“" : "âœ—"} Identity Verified
-                      </span>
-
-                      <span
-                        className={
-                          previousStageSummary.field.addressVerified
-                            ? "checked"
-                            : "unchecked"
-                        }
-                      >
-                        {previousStageSummary.field.addressVerified ? "âœ“" : "âœ—"} Address Verified
-                      </span>
-
-                      <span
-                        className={
-                          previousStageSummary.field.documentsVerified
-                            ? "checked"
-                            : "unchecked"
-                        }
-                      >
-                        {previousStageSummary.field.documentsVerified ? "âœ“" : "âœ—"} Documents Verified
-                      </span>
-
-                      <span
-                        className={
-                          previousStageSummary.field.applicationDetailsVerified
-                            ? "checked"
-                            : "unchecked"
-                        }
-                      >
-                        {previousStageSummary.field.applicationDetailsVerified ? "âœ“" : "âœ—"} Details Verified
-                      </span>
-                    </div>
-
-                    {previousStageSummary.field.remarks && (
-                      <p className="verification-previous-remarks">
-                        <strong>Field Remarks:</strong>{" "}
-                        &ldquo;{previousStageSummary.field.remarks}&rdquo;
-                      </p>
-                    )}
-                  </div>
-                )}
+                  );
+                })()}
 
                 {previousStageSummary.district && (
                   <div className="verification-previous-card">
                     <div className="verification-previous-card__header">
-                      <span className="verification-tag verification-tag--stage verification-tag--stage-district">
-                        District Review
-                      </span>
+                      <div className="verification-previous-card__title">
+                        <span className="verification-tag verification-tag--stage verification-tag--stage-district">
+                          District Review
+                        </span>
+                        <strong>
+                          Decision:{" "}
+                          {previousStageSummary.district.action.replaceAll("_", " ")}
+                        </strong>
+                      </div>
 
-                      <strong>
-                        Decision:{" "}
-                        {previousStageSummary.district.action.replaceAll("_", " ")}
-                      </strong>
-
-                      <span>
-                        by {previousStageSummary.district.actorName || "District Officer"} on{" "}
+                      <span className="verification-previous-card__meta">
+                        {previousStageSummary.district.actorName || "District Officer"} ·{" "}
                         {new Date(previousStageSummary.district.createdAt).toLocaleString()}
                       </span>
                     </div>
@@ -1488,38 +1481,70 @@ function VerificationWorkflow({ historyOnly = false }) {
                       (left, right) =>
                         new Date(left.createdAt) - new Date(right.createdAt)
                     )
-                    .map((item) => (
-                      <li key={`${item.timelineType}-${item.id}`}>
-                        <strong>
-                          {item.timelineType === "verification"
-                            ? `${stageNames[item.stage] || item.stage}: ${item.action.replaceAll("_", " ")}`
-                            : item.action.replaceAll("_", " ")}
-                        </strong>
+                    .map((item) => {
+                      const actor = item.actorName || "System";
+                      const isSystemEvent =
+                        !item.actorName ||
+                        item.actorName.toLowerCase() === "system" ||
+                        item.action === "ASSIGNED";
+                      const hasDistinctTransition =
+                        (item.previousStatus || item.newStatus) &&
+                        item.previousStatus !== item.newStatus;
+                      const activityTitle =
+                        item.timelineType === "verification"
+                          ? `${stageNames[item.stage] || item.stage} — ${item.action.replaceAll("_", " ")}`
+                          : item.action.replaceAll("_", " ");
 
-                        <span>
-                          {item.actorName || "System"} Â·{" "}
-                          {new Date(item.createdAt).toLocaleString()}
+                      return (
+                        <li key={`${item.timelineType}-${item.id}`}>
+                          <div className="verification-timeline__top">
+                            <div className="verification-timeline__title-group">
+                              <strong>{activityTitle}</strong>
+                              <span
+                                className={`verification-timeline__origin ${
+                                  isSystemEvent
+                                    ? "verification-timeline__origin--system"
+                                    : "verification-timeline__origin--user"
+                                }`}
+                              >
+                                {isSystemEvent ? "System" : "User Action"}
+                              </span>
+                            </div>
 
-                          {item.previousStatus || item.newStatus
-                            ? ` Â· ${item.previousStatus || "â€”"} â†’ ${item.newStatus || "â€”"}`
-                            : ""}
+                            {hasDistinctTransition && (
+                              <span className="verification-timeline__transition">
+                                {(item.previousStatus || "—").replaceAll("_", " ")} →{" "}
+                                {(item.newStatus || "—").replaceAll("_", " ")}
+                              </span>
+                            )}
+                          </div>
 
-                          {item.nextStage
-                            ? ` Â· Next: ${stageNames[item.nextStage] || item.nextStage}`
-                            : ""}
+                          <div className="verification-timeline__meta">
+                            <span>{actor}</span>
+                            <span>·</span>
+                            <span>{new Date(item.createdAt).toLocaleString("en-IN")}</span>
+                            {item.nextStage && (
+                              <>
+                                <span>·</span>
+                                <span>Next: {stageNames[item.nextStage] || item.nextStage}</span>
+                              </>
+                            )}
+                            {item.assignedOfficerName && (
+                              <>
+                                <span>·</span>
+                                <span>Assigned to {item.assignedOfficerName}</span>
+                              </>
+                            )}
+                          </div>
 
-                          {item.assignedOfficerName
-                            ? ` Â· Assigned to ${item.assignedOfficerName}`
-                            : ""}
-                        </span>
-
-                        {item.remarks && (
-                          <p className="verification-timeline__remarks">
-                            {item.remarks}
-                          </p>
-                        )}
-                      </li>
-                    ))}
+                          {item.remarks && (
+                            <p className="verification-timeline__remarks">
+                              {item.remarks}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
                 </ol>
               ) : (
                 <p className="verification-hint">
@@ -1659,10 +1684,10 @@ function VerificationWorkflow({ historyOnly = false }) {
                     }}
                     placeholder={
                       decision === "NEEDS_CORRECTION"
-                        ? "Specify exactly what corrections or documents are required from the beneficiaryâ€¦"
+                        ? "Specify exactly what corrections or documents are required from the beneficiary…"
                         : decision === "REJECTED"
-                          ? "State the official reason for rejecting this applicationâ€¦"
-                          : "Enter optional verification remarks or recommendationsâ€¦"
+                          ? "State the official reason for rejecting this application…"
+                          : "Enter optional verification remarks or recommendations…"
                     }
                     maxLength={2000}
                     rows={3}
@@ -1677,7 +1702,7 @@ function VerificationWorkflow({ historyOnly = false }) {
                   disabled={saving || !decision}
                 >
                   <ShieldCheck size={16} />
-                  {saving ? "Saving Decisionâ€¦" : "Record Decision"}
+                  {saving ? "Saving Decision…" : "Record Decision"}
                 </button>
 
                 <button
@@ -1746,7 +1771,7 @@ function VerificationWorkflow({ historyOnly = false }) {
 
                   {assignableOfficers.map((officer) => (
                     <option key={officer.id} value={officer.id}>
-                      {officer.fullName} Â· {officer.email} (
+                      {officer.fullName} · {officer.email} (
                       {officer.jurisdictionDistrict || officer.jurisdictionState})
                     </option>
                   ))}

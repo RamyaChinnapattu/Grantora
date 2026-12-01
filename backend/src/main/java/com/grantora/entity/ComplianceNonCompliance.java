@@ -17,6 +17,13 @@ public class ComplianceNonCompliance {
     @Column(nullable = false) private LocalDateTime detectedAt = LocalDateTime.now();
     @Column(columnDefinition = "TEXT") private String officerRemarks;
     @OneToMany(mappedBy = "nonCompliance", cascade = CascadeType.ALL, orphanRemoval = true) @OrderBy("occurredAt ASC") private List<NonComplianceHistory> history = new ArrayList<>();
+
+    @PrePersist
+    void ensureDetectedAt() {
+        if (detectedAt == null) {
+            detectedAt = LocalDateTime.now();
+        }
+    }
     public Long getId(){return id;} public MilestoneCompliance getCompliance(){return compliance;} public void setCompliance(MilestoneCompliance v){compliance=v;}
     public String getReason(){return reason;} public void setReason(String v){reason=v;} public String getSeverity(){return severity;} public void setSeverity(String v){severity=v;}
     public NonComplianceStatus getStatus(){return status;} public void setStatus(NonComplianceStatus v){status=v;} public User getDetectedBy(){return detectedBy;} public void setDetectedBy(User v){detectedBy=v;}

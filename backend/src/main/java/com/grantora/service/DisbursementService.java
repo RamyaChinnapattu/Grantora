@@ -3,6 +3,7 @@ package com.grantora.service;
 import com.grantora.dto.*;
 import com.grantora.entity.*;
 import com.grantora.repository.*;
+import com.grantora.util.LocationNormalizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -1184,28 +1185,23 @@ public class DisbursementService {
         Map<String, Map<String, List<GrantApplication>>> regionTree = new HashMap<>();
 
         for (GrantApplication app : allApplications) {
-            String state = "Unknown State";
-            String district = "Unknown District";
-            if (app.getBeneficiary() != null) {
-                if (app.getBeneficiary().getState() != null && !app.getBeneficiary().getState().isBlank()) {
-                    state = app.getBeneficiary().getState().trim();
-                }
-                if (app.getBeneficiary().getDistrict() != null && !app.getBeneficiary().getDistrict().isBlank()) {
-                    district = app.getBeneficiary().getDistrict().trim();
-                }
-            }
+            String rawState = app.getBeneficiary() != null ? app.getBeneficiary().getState() : null;
+            String rawDistrict = app.getBeneficiary() != null ? app.getBeneficiary().getDistrict() : null;
 
-            regionTree.computeIfAbsent(state, k -> new HashMap<>())
-                    .computeIfAbsent(district, k -> new ArrayList<>())
+            String stateKey = LocationNormalizer.normalizeStateKey(rawState);
+            String districtKey = LocationNormalizer.normalizeDistrictKey(rawDistrict);
+
+            regionTree.computeIfAbsent(stateKey, k -> new HashMap<>())
+                    .computeIfAbsent(districtKey, k -> new ArrayList<>())
                     .add(app);
         }
 
         List<RegionalAnalyticsResponse> results = new ArrayList<>();
 
         for (Map.Entry<String, Map<String, List<GrantApplication>>> stateEntry : regionTree.entrySet()) {
-            String state = stateEntry.getKey();
+            String state = LocationNormalizer.canonicalStateName(stateEntry.getKey());
             for (Map.Entry<String, List<GrantApplication>> distEntry : stateEntry.getValue().entrySet()) {
-                String district = distEntry.getKey();
+                String district = LocationNormalizer.canonicalDistrictName(distEntry.getKey());
                 List<GrantApplication> apps = distEntry.getValue();
 
                 long totalApps = apps.size();
