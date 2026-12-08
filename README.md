@@ -437,5 +437,4 @@ npm run build
 ## Author / Project Information
 
 - **Project Title:** Grantora — Government Subsidy & Grant Disbursement Tracking System
-- **Academic Context:** Final-Year B.Tech Computer Science & Engineering (CSE) Project
 - **Architecture:** Spring Boot 4 (Java 17) + React 18 (Vite) + MySQL
