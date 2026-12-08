@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:8080/api",
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api",
   headers: {
     "Content-Type": "application/json",
   },
@@ -36,9 +36,16 @@ api.interceptors.response.use(
 
       if (!isAuthEndpoint && !isPublicAuthPage && !isRedirecting) {
         isRedirecting = true;
-        localStorage.removeItem("token");
-        localStorage.removeItem("role");
-        localStorage.removeItem("fullName");
+        [
+          "token",
+          "userId",
+          "fullName",
+          "email",
+          "role",
+          "officerLevel",
+          "jurisdictionState",
+          "jurisdictionDistrict",
+        ].forEach((key) => localStorage.removeItem(key));
         window.location.href = "/login";
       }
     }

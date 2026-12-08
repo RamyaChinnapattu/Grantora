@@ -1,6 +1,7 @@
 
 package com.grantora.security;
 
+import com.grantora.entity.Role;
 import com.grantora.entity.User;
 import com.grantora.repository.UserRepository;
 import com.grantora.service.JwtService;
@@ -19,7 +20,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -37,15 +40,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         @Override
         protected boolean shouldNotFilter(HttpServletRequest request) {
-
                 String path = request.getServletPath();
-
-                boolean skip = path.equals("/api/auth/login")
+                return path.equals("/api/auth/login")
                                 || path.equals("/api/auth/register");
-
-                System.out.println("JWT SHOULD SKIP: " + path + " = " + skip);
-
-                return skip;
         }
 
         @Override
@@ -54,10 +51,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         HttpServletResponse response,
                         FilterChain filterChain)
                         throws ServletException, IOException {
-
-                System.out.println(
-                                "JWT FILTER: " + request.getMethod()
-                                                + " " + request.getServletPath());
 
                 String authHeader = request.getHeader("Authorization");
 
@@ -81,15 +74,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                                 && Boolean.TRUE.equals(user.getActive())
                                                 && jwtService.isTokenValid(token, email)) {
 
-                                        List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
+                                        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
                                         authorities.add(new SimpleGrantedAuthority(
                                                         "ROLE_" + user.getRole().name()));
-                                        if (user.getRole() == com.grantora.entity.Role.OFFICER
+                                        if (user.getRole() == Role.OFFICER
                                                         && user.getOfficerLevel() != null
                                                         && !user.getOfficerLevel().isBlank()) {
                                                 authorities.add(new SimpleGrantedAuthority(
                                                                 "LEVEL_" + user.getOfficerLevel().trim()
-                                                                                .toUpperCase(java.util.Locale.ROOT)));
+                                                                                .toUpperCase(Locale.ROOT)));
                                         }
 
                                         var authentication = new UsernamePasswordAuthenticationToken(

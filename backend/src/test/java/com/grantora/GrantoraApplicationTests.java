@@ -1,16 +1,14 @@
-package com.example.demo;
+package com.grantora;
 
-import com.grantora.GrantoraApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(classes = GrantoraApplication.class)
 @ActiveProfiles("test")
-class DemoApplicationTests {
+class GrantoraApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void contextLoads() {
+    }
 }

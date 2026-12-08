@@ -87,8 +87,9 @@ class AnalyticsAndReportingTest {
         assertEquals(BigDecimal.valueOf(5000000), s1.allocatedFunds());
 
         SchemeFundUtilizationResponse s2 = summary.schemes().stream().filter(s -> s.schemeId().equals(20L)).findFirst().orElseThrow();
-        // Scheme with null allocation must be reported as 0, not synthetic 10,000,000
-        assertEquals(BigDecimal.ZERO, s2.allocatedFunds());
+        // Scheme with null allocation is preserved as null (unconfigured), not synthetic 10,000,000
+        assertNull(s2.allocatedFunds());
+        assertNull(s2.remainingAmount());
         assertEquals(BigDecimal.ZERO, summary.totalApprovedAmount());
         assertEquals(BigDecimal.ZERO, summary.totalScheduledAmount());
         assertEquals(BigDecimal.ZERO, summary.totalDisbursedAmount());
@@ -481,8 +482,8 @@ class AnalyticsAndReportingTest {
         assertEquals(BigDecimal.valueOf(600000), summary.totalScheduledAmount());
         // 4. Total Disbursed = 200,000
         assertEquals(BigDecimal.valueOf(200000), summary.totalDisbursedAmount());
-        // 5. Remaining Allocated (cash unreleased) = 800,000 (1,000,000 - 200,000)
-        assertEquals(BigDecimal.valueOf(800000), summary.remainingAllocatedAmount());
+        // 5. Remaining Allocated (uncommitted budget) = 400,000 (1,000,000 allocated - 600,000 approved/committed)
+        assertEquals(BigDecimal.valueOf(400000), summary.remainingAllocatedAmount());
         // 6. Remaining Approved (pending release) = 400,000 (600,000 - 200,000)
         assertEquals(BigDecimal.valueOf(400000), summary.remainingApprovedAmount());
         // 7. Scheme Remaining Available Budget = 400,000 (1,000,000 - 600,000 committed)

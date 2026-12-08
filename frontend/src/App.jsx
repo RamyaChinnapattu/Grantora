@@ -3,8 +3,6 @@ import { dashboardHomePaths } from "./components/dashboardNavigation";
 import BeneficiaryManagement from "./pages/BeneficiaryManagement";
 import BeneficiaryEligibility from "./pages/BeneficiaryEligibility";
 import DashboardHome from "./pages/DashboardHome";
-import AdminDashboardHome from "./pages/AdminDashboardHome";
-import AdminReports from "./pages/AdminReports";
 import AdminAuditLogs from "./pages/AdminAuditLogs";
 import DashboardLayout from "./components/DashboardLayout";
 import AdminDashboard from "./pages/AdminDashboard";

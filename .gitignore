@@ -15,7 +15,13 @@ target/
 # Secrets
 .env
 .env.*
+!.env.example
 application-local.properties
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
 
 # Logs
 *.log
